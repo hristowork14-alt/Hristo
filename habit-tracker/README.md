@@ -90,7 +90,7 @@ habit_checks  (habit_id, day) primary key, user_id   -- one row = done on that d
 - `npm run build` (incl. type-check) and `npm test` (9 streak tests: increment, reset after a miss, restart, untick, month/year/DST boundaries) pass.
 - The SQL migration was run twice on a local PostgreSQL with a stand-in for Supabase's `auth` schema: defaults seeded once per new user; user B cannot read, edit, delete or check user A's habits; anonymous access denied; deletes cascade.
 - Browser walkthrough (Playwright, demo mode, 390 px wide): sign-up seeds 5 defaults, ticking/unticking updates the streak immediately, a missed day resets to 0, add/rename/delete work, data persists across reload and log-out/log-in, a second account is isolated, no horizontal scrolling.
-- **Not yet run against a live Supabase project** — do steps 1–2 above and sign up to confirm.
+- **Live Supabase project** (`daily-habits`, Frankfurt): the migration is applied and the security advisor reports no issues. The real build was tested in a browser against it with two temporary accounts: defaults seeded, a 3-day streak and a reset to 0 after a missed day, untick → 2, rename/add/delete, the same data on a second "device" (separate browser profile), and the second account isolated. The test accounts were deleted afterwards.
 
 ## Project structure
 
