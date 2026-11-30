@@ -4,9 +4,10 @@ An AI receptionist for salons and barbershops, in Bulgarian (with English, and o
 
 | Phase | What | Status |
 | --- | --- | --- |
-| 1 | Core agent: `POST /api/chat`, 5 tools, database, double-booking protection | ✅ built, tested with a scripted model; **live-Claude tests not yet run** (need a key) |
+| 1 | Core agent: `POST /api/chat`, 5 tools, database, double-booking protection | ✅ built, tested, and checked live with the real Claude |
 | 2 | Website widget, Telegram bot, missed-lead follow-up, 24h reminders | ✅ built and tested (Telegram API mocked) |
 | 3 | Owner dashboard: login, today's bookings, conversations, weekly numbers, editing | ✅ built, tested via API tests and a real browser |
+| — | **Live:** Netlify + Supabase + Netlify AI Gateway, tested end to end with the real Claude (see "Live deployment") | ✅ |
 | 4 | Voice (phone) | 📄 proposal only: [docs/VOICE.md](docs/VOICE.md) — waiting for your approval |
 
 ---
@@ -43,6 +44,30 @@ Design choices worth knowing:
 | `block_binding: drop_block` (beta `thinking-binding-controls-2026-08-01`) | The instructions change when the day changes or the owner edits hours; old reasoning blocks are then dropped instead of failing the request |
 | Automatic prompt caching | Instructions, tools and history are cached between turns (cheaper, faster) |
 | Retry without the betas on a 400 | Safety net in case an account doesn't accept one of the beta features |
+
+---
+
+## Live deployment
+
+| | |
+| --- | --- |
+| Demo salon site with the chat widget | https://salonagent-hristo.netlify.app |
+| Full-screen chat | https://salonagent-hristo.netlify.app/chat |
+| Owner dashboard | https://salonagent-hristo.netlify.app/dashboard |
+| Health check | https://salonagent-hristo.netlify.app/api/health |
+
+How it's wired:
+
+- **Hosting:** Netlify site `salonagent-hristo` (team "Hristo's team"), deployed from the `salon-agent/` folder. Production is public; preview deploys need a Netlify team login.
+- **Database:** Supabase project `salon-agent` (ref `ayrxbtpfbhbefhtzijse`, Frankfurt). Migrations 001–003 are applied and the demo salon is seeded. The app connects as the least-privilege role `salonagent_app` through the transaction pooler (`aws-1-eu-central-1.pooler.supabase.com:6543`); that role can only read and write the app's tables. RLS is on everywhere, so Supabase's public API exposes nothing.
+- **Owner login:** a Supabase Auth user for the owner's email, which matches `salons.owner_email`. Change the temporary password under **Салон → Вход** in the dashboard.
+- **Claude:** through **Netlify AI Gateway**: Netlify injects the credentials and usage is billed in Netlify credits, so no Anthropic key is needed. To use your own key instead, add `ANTHROPIC_API_KEY` in Netlify → *Project configuration → Environment variables* and redeploy; then the beta features (automatic fallback on refusals, thinking-block handling) switch on too.
+- **Follow-ups and reminders:** the Netlify scheduled function `netlify/functions/scheduled-jobs.mts` runs every 15 minutes. `/api/cron` (with `CRON_SECRET`) does the same on demand.
+- **Netlify environment variables:** `DATABASE_URL`, `CRON_SECRET`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `DEFAULT_SALON_SLUG`, `ANTHROPIC_MODEL`. The free plan can't mark variables as secret, so treat the Netlify project settings as sensitive.
+
+**To turn on Telegram:** create a bot with @BotFather. Add `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (any long random string) and `TELEGRAM_SALON_SLUG=demo-barber` in Netlify, redeploy, then run `APP_URL=https://salonagent-hristo.netlify.app npm run telegram:webhook` with the same token and secret in `.env.local`.
+
+**To redeploy after code changes:** connect the GitHub repo in Netlify (*Project configuration → Build & deploy → Link repository*, base directory `salon-agent`), or run `netlify deploy --prod` from `salon-agent/`.
 
 ---
 
@@ -117,6 +142,8 @@ Optional: `data-color="#1f4d3a"` and `data-label="Запази час"`. A visit
    ```
 
 ### 9. Follow-ups and reminders (every 15 minutes)
+
+On Netlify this runs by itself (scheduled function `netlify/functions/scheduled-jobs.mts`). On other hosts:
 
 `GET /api/cron` (with `Authorization: Bearer <CRON_SECRET>`) sends:
 

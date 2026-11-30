@@ -12,3 +12,8 @@
   directory = "netlify/functions"
   # postgres.js is a plain Node library; keep it out of the bundle.
   external_node_modules = ["postgres"]
+
+# Next.js runtime (OpenNext adapter). Normally auto-detected; declared explicitly because
+# uploads made through the API/CLI don't always run framework detection.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
