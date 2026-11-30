@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import { ownerApi } from './api';
+import Team from './Team';
 
 interface Hours { weekday: number; open: string; close: string }
 interface SettingsData { name: string; address: string; phone: string; extra_info: string; hours: Hours[] }
@@ -82,13 +83,14 @@ export default function Settings({ token, onSaved }: { token: string; onSaved: (
       <div className="savebar">
         <button className="btn" onClick={save} disabled={busy}>{busy ? 'Запазване…' : 'Запази промените'}</button>
       </div>
+      <Team token={token} />
       <PasswordChange />
     </>
   );
 }
 
 /** Lets the owner replace their (temporary) password. Uses Supabase Auth directly. */
-function PasswordChange() {
+export function PasswordChange() {
   const [pw, setPw] = useState('');
   const [msg, setMsg] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
   async function change(e: React.FormEvent) {

@@ -33,6 +33,9 @@ export async function seedDemo(sql: Sql, ownerEmail: string | null = null): Prom
               'Europe/Sofia', 'EUR', 30,
               'Плащане в брой или с карта. Паркиране на улицата (синя зона).', ${ownerEmail})
       returning id`;
+    if (ownerEmail) {
+      await tx`insert into salon_members (salon_id, email, role) values (${salon.id}, ${ownerEmail.toLowerCase()}, 'owner')`;
+    }
     for (const [i, s] of DEMO_SERVICES.entries()) {
       await tx`insert into services (salon_id, name_bg, name_en, duration_min, price, sort_order)
                values (${salon.id}, ${s.name_bg}, ${s.name_en}, ${s.duration_min}, ${s.price}, ${i})`;

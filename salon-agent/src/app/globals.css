@@ -112,7 +112,8 @@ label.lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom:
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
 .topbar-title { flex: 1; min-width: 0; font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabbar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: grid; grid-template-columns: repeat(4, 1fr);
-  background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+  grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-columns: none; }
 .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 60px; justify-content: center;
   background: none; border: 0; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
 .tabbar button.active { color: var(--brand); }
@@ -168,3 +169,11 @@ textarea.field { resize: vertical; }
 .savebar { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); padding: 12px 0; display: flex; justify-content: flex-end; }
 .savebar .btn { box-shadow: var(--shadow); }
 @media (min-width: 768px) { .savebar { bottom: 0; } }
+
+/* ── Team ───────────────────────────────────────────────────────────── */
+.team-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 8px 0; border-bottom: 1px solid var(--line); }
+.team-row:last-child { border-bottom: 0; }
+.team-email { overflow-wrap: anywhere; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.team-actions { display: flex; gap: 6px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 17px; letter-spacing: 0.03em; }

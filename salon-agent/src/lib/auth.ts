@@ -34,13 +34,33 @@ export function setVerifier(v: Verifier | null) {
   verifier = v ?? verifyWithSupabase;
 }
 
-/** Returns the logged-in owner and their salon, or an error response to return as-is. */
-export async function requireOwner(req: Request): Promise<{ user: AuthUser; salon: Salon } | NextResponse> {
+export type Role = 'owner' | 'staff';
+
+/**
+ * Returns the logged-in user, their salon and their role, or an error response to return
+ * as-is. Access comes from salon_members (or, for older data, salons.owner_email).
+ * With { ownerOnly: true } staff get 403.
+ */
+export async function requireMember(
+  req: Request,
+  opts: { ownerOnly?: boolean } = {},
+): Promise<{ user: AuthUser; salon: Salon; role: Role } | NextResponse> {
   const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
   const user = token ? await verifier(token) : null;
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  const [salon] = await getSql()<Salon[]>`
-    select * from salons where lower(owner_email) = lower(${user.email}) order by created_at limit 1`;
-  if (!salon) return NextResponse.json({ error: 'no_salon_for_this_account', email: user.email }, { status: 403 });
-  return { user, salon };
+  const [row] = await getSql()<(Salon & { member_role: Role })[]>`
+    select s.*, x.role as member_role from (
+      select m.salon_id, m.role from salon_members m where lower(m.email) = lower(${user.email})
+      union all
+      select s2.id, 'owner' from salons s2 where lower(s2.owner_email) = lower(${user.email})
+    ) x join salons s on s.id = x.salon_id
+    order by (x.role = 'owner') desc, s.created_at
+    limit 1`;
+  if (!row) return NextResponse.json({ error: 'no_salon_for_this_account', email: user.email }, { status: 403 });
+  const { member_role: role, ...salon } = row;
+  if (opts.ownerOnly && role !== 'owner') return NextResponse.json({ error: 'owner_only' }, { status: 403 });
+  return { user, salon: salon as Salon, role };
 }
+
+/** Owner-only routes (services, hours, team). */
+export const requireOwner = (req: Request) => requireMember(req, { ownerOnly: true });

@@ -16,6 +16,9 @@ export const NOW = fromLocal('2026-11-16', '08:00', TZ);
 export async function resetDb() {
   const sql = getSql();
   await sql.unsafe('drop schema public cascade; create schema public;');
+  // Stand-in for Supabase's auth schema (used by migration 004's login functions).
+  await sql.unsafe(readFileSync(join(process.cwd(), 'tests/support/fake-supabase-auth.sql'), 'utf8'));
+  await sql.unsafe('truncate auth.users cascade');
   const dir = join(process.cwd(), 'supabase/migrations');
   for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
     await sql.unsafe(readFileSync(join(dir, f), 'utf8'));
