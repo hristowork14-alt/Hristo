@@ -1,30 +1,34 @@
 import { useState, type FormEvent } from 'react';
 import type { Habit } from '../lib/backend';
+import { IconPicker } from './IconPicker';
+import { Sticker } from './Sticker';
 
 interface Props {
   habit: Habit;
   done: boolean;
   streak: number;
   onToggle: () => void;
-  onRename: (name: string) => Promise<void>;
+  onUpdate: (changes: { name: string; icon: string }) => Promise<void>;
   onDelete: () => Promise<void>;
 }
 
-export function HabitRow({ habit, done, streak, onToggle, onRename, onDelete }: Props) {
+export function HabitRow({ habit, done, streak, onToggle, onUpdate, onDelete }: Props) {
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm-delete'>('view');
   const [draft, setDraft] = useState(habit.name);
+  const [icon, setIcon] = useState(habit.icon);
   const [busy, setBusy] = useState(false);
 
-  async function saveName(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault();
     const name = draft.trim();
-    if (!name || name === habit.name) {
+    if (!name) return;
+    if (name === habit.name && icon === habit.icon) {
       setMode('view');
       return;
     }
     setBusy(true);
     try {
-      await onRename(name);
+      await onUpdate({ name, icon });
       setMode('view');
     } finally {
       setBusy(false);
@@ -42,8 +46,9 @@ export function HabitRow({ habit, done, streak, onToggle, onRename, onDelete }: 
 
   if (mode === 'edit') {
     return (
-      <li className="rounded-xl border border-accent bg-surface p-3">
-        <form onSubmit={saveName} className="flex flex-wrap items-center gap-2">
+      <li className="border-[1.5px] border-ink bg-paper-deep p-3 shadow-[3px_3px_0_var(--color-pink)]">
+        <form onSubmit={save} className="flex flex-wrap items-center gap-2">
+          <IconPicker value={icon} onChange={setIcon} seed={habit.id} />
           <label className="sr-only" htmlFor={`rename-${habit.id}`}>
             Rename habit
           </label>
@@ -54,14 +59,16 @@ export function HabitRow({ habit, done, streak, onToggle, onRename, onDelete }: 
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setMode('view')}
-            className="field min-w-0 flex-1"
+            className="field min-w-0 flex-1 basis-40"
           />
-          <button type="submit" disabled={busy || !draft.trim()} className="btn-primary">
-            Save
-          </button>
-          <button type="button" onClick={() => setMode('view')} className="btn-ghost">
-            Cancel
-          </button>
+          <div className="ml-auto flex gap-2">
+            <button type="submit" disabled={busy || !draft.trim()} className="btn-ink">
+              Save
+            </button>
+            <button type="button" onClick={() => setMode('view')} className="btn-outline">
+              Cancel
+            </button>
+          </div>
         </form>
       </li>
     );
@@ -69,26 +76,31 @@ export function HabitRow({ habit, done, streak, onToggle, onRename, onDelete }: 
 
   if (mode === 'confirm-delete') {
     return (
-      <li className="rounded-xl border border-danger/50 bg-surface p-3">
-        <p className="text-sm">
-          Delete <strong>“{habit.name}”</strong>? Its check-in history and streak will be removed.
-        </p>
-        <div className="mt-3 flex gap-2">
-          <button type="button" disabled={busy} onClick={confirmDelete} className="btn-danger">
-            Delete
-          </button>
-          <button type="button" onClick={() => setMode('view')} className="btn-ghost">
-            Cancel
-          </button>
+      <li className="flex items-start gap-3 border-[1.5px] border-dashed border-ink bg-paper-deep p-3">
+        <Sticker icon={habit.icon} seed={habit.id} size="sm" className="opacity-60 grayscale" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm">
+            Delete <strong>“{habit.name}”</strong>? Its check-in history and streak will be removed.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" disabled={busy} onClick={confirmDelete} className="btn-danger">
+              Delete
+            </button>
+            <button type="button" onClick={() => setMode('view')} className="btn-outline">
+              Cancel
+            </button>
+          </div>
         </div>
       </li>
     );
   }
 
+  const streakLabel = `Current streak: ${streak} ${streak === 1 ? 'day' : 'days'}`;
+
   return (
     <li
-      className={`group flex items-center gap-3 rounded-xl border p-3 transition-colors ${
-        done ? 'border-accent/40 bg-accent-soft' : 'border-line bg-surface'
+      className={`relative flex items-center gap-2.5 border-[1.5px] border-ink p-2.5 pr-1.5 sm:gap-3 ${
+        done ? 'halftone-pink bg-paper' : 'bg-paper'
       }`}
     >
       <button
@@ -97,45 +109,59 @@ export function HabitRow({ habit, done, streak, onToggle, onRename, onDelete }: 
         aria-checked={done}
         aria-label={`${habit.name}: ${done ? 'done' : 'not done'}`}
         onClick={onToggle}
-        className={`grid size-8 shrink-0 place-items-center rounded-lg border-2 transition-colors ${
-          done ? 'border-accent bg-accent text-white' : 'border-line-strong hover:border-accent'
-        }`}
+        className="relative grid size-8 shrink-0 place-items-center border-2 border-ink bg-sticker hover:bg-paper-deep"
+        style={{ transform: 'rotate(-2deg)' }}
       >
         {done && (
-          <svg viewBox="0 0 20 20" fill="none" className="size-5" aria-hidden="true">
-            <path d="M5 10.5l3.2 3.2L15 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <svg
+            viewBox="0 0 40 40"
+            className="stamp-in pointer-events-none absolute -inset-1.5 size-11 text-pink"
+            style={{ ['--r' as string]: '-10deg' }}
+            aria-hidden="true"
+          >
+            <circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="70 4 20 6" />
+            <path d="M12 20.5l5.5 5.5L29 14" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="square" />
           </svg>
         )}
       </button>
 
-      <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left">
-        <span className={`block break-words ${done ? 'text-fg' : ''}`}>{habit.name}</span>
+      <button type="button" onClick={onToggle} tabIndex={-1} aria-hidden="true" className="shrink-0">
+        <Sticker icon={habit.icon} seed={habit.id} size="md" className={done ? '' : 'opacity-90'} />
+      </button>
+
+      <button type="button" onClick={onToggle} tabIndex={-1} aria-hidden="true" className="min-w-0 flex-1 py-1 text-left">
+        <span
+          className={`block font-sans leading-snug break-words ${done ? 'font-bold' : ''}`}
+          data-testid="habit-name"
+        >
+          {habit.name}
+        </span>
       </button>
 
       <span
-        className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums ${
-          streak > 0 ? 'bg-flame-soft text-flame' : 'bg-muted-soft text-muted'
+        className={`flex shrink-0 items-center gap-0.5 font-mono text-lg font-bold tabular-nums ${
+          streak > 0 ? 'text-ink' : 'text-ink-soft'
         }`}
-        title={`Current streak: ${streak} ${streak === 1 ? 'day' : 'days'}`}
-        aria-label={`Current streak: ${streak} ${streak === 1 ? 'day' : 'days'}`}
-        data-testid="streak"
+        title={streakLabel}
+        aria-label={streakLabel}
       >
-        <svg viewBox="0 0 20 20" className="size-4" fill="currentColor" aria-hidden="true">
+        <svg viewBox="0 0 20 20" className={`size-4 ${streak > 0 ? 'text-pink' : ''}`} fill="currentColor" aria-hidden="true">
           <path d="M10.6 1.8c.3 2.6-1 4.1-2.3 5.6C7 8.9 5.5 10.5 5.5 13a4.5 4.5 0 009 0c0-1.6-.6-2.8-1.3-3.8-.2 1.2-.8 2-1.7 2.4.6-3.6-.4-7-.9-9.8z" />
         </svg>
-        {streak}
+        <span data-testid="streak">{streak}</span>
       </span>
 
-      <div className="flex shrink-0 gap-0.5">
+      <div className="flex shrink-0">
         <button
           type="button"
           onClick={() => {
             setDraft(habit.name);
+            setIcon(habit.icon);
             setMode('edit');
           }}
-          className="icon-btn"
-          aria-label={`Rename ${habit.name}`}
-          title="Rename"
+          className="icon-btn size-8"
+          aria-label={`Edit ${habit.name}`}
+          title="Edit"
         >
           <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <path d="M13.5 3.5l3 3L7 16H4v-3l9.5-9.5z" strokeLinejoin="round" />
@@ -144,7 +170,7 @@ export function HabitRow({ habit, done, streak, onToggle, onRename, onDelete }: 
         <button
           type="button"
           onClick={() => setMode('confirm-delete')}
-          className="icon-btn hover:text-danger"
+          className="icon-btn size-8 hover:text-pink"
           aria-label={`Delete ${habit.name}`}
           title="Delete"
         >

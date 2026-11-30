@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Backend, Habit, User } from '../lib/backend';
 import { addDays, formatDay, today, type Day } from '../lib/dates';
+import { suggestIcon } from '../lib/icons';
 import { currentStreak } from '../lib/streak';
 import { HabitRow } from './HabitRow';
+import { IconPicker } from './IconPicker';
+import { Sticker } from './Sticker';
 
 type DoneMap = Map<string, Set<Day>>;
 
@@ -30,6 +33,7 @@ export function HabitsPage({ backend, user }: { backend: Backend; user: User }) 
   const [done, setDone] = useState<DoneMap>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
+  const [newIcon, setNewIcon] = useState<string | null>(null); // null = follow the suggestion
   const [adding, setAdding] = useState(false);
 
   // When the date rolls over while viewing "today", follow it.
@@ -85,6 +89,8 @@ export function HabitsPage({ backend, user }: { backend: Backend; user: User }) 
     }
   }
 
+  const addIcon = newIcon ?? suggestIcon(newName);
+
   async function addHabit(e: FormEvent) {
     e.preventDefault();
     const name = newName.trim();
@@ -92,9 +98,10 @@ export function HabitsPage({ backend, user }: { backend: Backend; user: User }) 
     setAdding(true);
     try {
       const position = habits.reduce((max, h) => Math.max(max, h.position), -1) + 1;
-      const habit = await backend.addHabit(name, position);
+      const habit = await backend.addHabit(name, addIcon, position);
       setHabits([...habits, habit]);
       setNewName('');
+      setNewIcon(null);
       setError(null);
     } catch (err) {
       report(err);
@@ -103,10 +110,10 @@ export function HabitsPage({ backend, user }: { backend: Backend; user: User }) 
     }
   }
 
-  async function rename(id: string, name: string) {
+  async function update(id: string, changes: { name: string; icon: string }) {
     try {
-      await backend.renameHabit(id, name);
-      setHabits((prev) => prev?.map((h) => (h.id === id ? { ...h, name } : h)) ?? prev);
+      await backend.updateHabit(id, changes);
+      setHabits((prev) => prev?.map((h) => (h.id === id ? { ...h, ...changes } : h)) ?? prev);
       setError(null);
     } catch (err) {
       report(err);
@@ -140,90 +147,107 @@ export function HabitsPage({ backend, user }: { backend: Backend; user: User }) 
   const dayLabel = isToday ? 'Today' : viewDay === addDays(todayDay, -1) ? 'Yesterday' : formatDay(viewDay);
 
   return (
-    <main className="mx-auto max-w-xl px-4 pb-16 pt-6">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">Daily Habits</h1>
-        <div className="flex min-w-0 items-center gap-3 text-sm">
-          <span className="truncate text-muted" title={user.email}>
+    <main className="mx-auto max-w-xl px-4 pb-20">
+      <header className="relative flex items-center justify-between gap-3 pt-6 pb-2">
+        <span className="tape -top-1 left-2 w-24 -rotate-6" />
+        <h1 className="relative font-serif text-2xl font-bold italic">Daily Habits</h1>
+        <div className="flex min-w-0 items-center gap-2 text-sm">
+          <span className="truncate font-mono text-xs text-ink-soft" title={user.email}>
             {user.email}
           </span>
-          <button type="button" className="btn-ghost shrink-0" onClick={() => void backend.signOut()}>
+          <button type="button" className="btn-outline shrink-0 px-2.5 py-1 text-sm" onClick={() => void backend.signOut()}>
             Log out
           </button>
         </div>
       </header>
 
-      <nav className="mt-6 flex items-center justify-between gap-2" aria-label="Choose day">
-        <button
-          type="button"
-          className="icon-btn size-10"
-          aria-label="Previous day"
-          onClick={() => setViewDay(addDays(viewDay, -1))}
-        >
-          <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M12.5 4.5L7 10l5.5 5.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        <div className="text-center">
-          <h2 className="text-2xl font-semibold tracking-tight">{dayLabel}</h2>
-          <p className="text-sm text-muted">{formatDay(viewDay)}</p>
-        </div>
-        <button
-          type="button"
-          className="icon-btn size-10 disabled:invisible"
-          aria-label="Next day"
-          disabled={isToday}
-          onClick={() => setViewDay(addDays(viewDay, 1))}
-        >
-          <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M7.5 4.5L13 10l-5.5 5.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      </nav>
+      <section className="halftone relative mt-4 border-y-[1.5px] border-ink px-1 py-5">
+        <nav className="flex items-center justify-between gap-2" aria-label="Choose day">
+          <button type="button" className="icon-btn size-10 text-ink" aria-label="Previous day" onClick={() => setViewDay(addDays(viewDay, -1))}>
+            <svg viewBox="0 0 20 20" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              <path d="M12.5 4.5L7 10l5.5 5.5" strokeLinecap="square" />
+            </svg>
+          </button>
+          <div className="min-w-0 text-center">
+            <h2 className="riso font-serif text-5xl leading-none font-bold tracking-tight break-words sm:text-6xl">{dayLabel}</h2>
+            <p className="mt-2 font-mono text-sm">{formatDay(viewDay)}</p>
+          </div>
+          <button
+            type="button"
+            className="icon-btn size-10 text-ink disabled:invisible"
+            aria-label="Next day"
+            disabled={isToday}
+            onClick={() => setViewDay(addDays(viewDay, 1))}
+          >
+            <svg viewBox="0 0 20 20" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              <path d="M7.5 4.5L13 10l-5.5 5.5" strokeLinecap="square" />
+            </svg>
+          </button>
+        </nav>
+
+        {habits && habits.length > 0 && (
+          <div aria-hidden="true" className="mt-5 flex flex-wrap justify-center gap-x-2 gap-y-3" data-testid="sticker-sheet">
+            {habits.map((h) => {
+              const isDone = done.get(h.id)?.has(viewDay) ?? false;
+              return (
+                <span key={h.id} className="relative" title={h.name} data-done={isDone}>
+                  <Sticker
+                    icon={h.icon}
+                    seed={h.id}
+                    size="sm"
+                    className={isDone ? '' : 'border-dashed !shadow-none opacity-40 grayscale'}
+                  />
+                  {isDone && (
+                    <svg viewBox="0 0 20 20" className="stamp-in absolute -right-1.5 -bottom-1.5 size-5 text-pink" style={{ ['--r' as string]: '12deg' }}>
+                      <circle cx="10" cy="10" r="8.5" fill="currentColor" />
+                      <path d="M6 10.3l2.7 2.7L14 7.5" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="square" />
+                    </svg>
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {!isToday && (
-        <p className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-muted">
+        <p className="mt-4 flex flex-wrap items-center justify-between gap-2 border-[1.5px] border-dashed border-ink px-3 py-2 text-sm">
           You're editing a past day. Streaks are always counted up to today.
-          <button type="button" className="font-medium text-accent hover:underline" onClick={() => setViewDay(todayDay)}>
+          <button type="button" className="font-bold text-ink underline decoration-pink decoration-2 underline-offset-4" onClick={() => setViewDay(todayDay)}>
             Back to today
           </button>
         </p>
       )}
 
       {error && (
-        <p role="alert" className="mt-4 rounded-lg border border-danger/40 px-3 py-2 text-sm text-danger">
+        <p role="alert" className="mt-4 border-[1.5px] border-ink bg-pink/15 px-3 py-2 text-sm">
           {error}{' '}
-          <button type="button" className="underline" onClick={() => void load()}>
+          <button type="button" className="font-bold underline" onClick={() => void load()}>
             Reload
           </button>
         </p>
       )}
 
       {habits === null ? (
-        !error && <p className="mt-10 text-center text-muted">Loading your habits…</p>
+        !error && <p className="mt-10 text-center font-mono text-ink-soft">Loading your habits…</p>
       ) : (
         <>
-          <div className="mt-6 flex items-baseline justify-between text-sm text-muted">
+          <div className="mt-6 flex items-baseline justify-between font-mono text-sm">
             <span>
-              {doneCount} of {habits.length} done
+              <span className="text-lg font-bold">{doneCount}</span> of {habits.length} done
             </span>
-            <span>Streak</span>
+            <span className="text-ink-soft">Streak</span>
           </div>
           {habits.length > 0 && (
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted-soft" aria-hidden="true">
-              <div
-                className="h-full rounded-full bg-accent transition-[width] duration-300"
-                style={{ width: `${(doneCount / habits.length) * 100}%` }}
-              />
+            <div className="halftone mt-1.5 h-3 border-[1.5px] border-ink" aria-hidden="true">
+              <div className="h-full bg-pink transition-[width] duration-150" style={{ width: `${(doneCount / habits.length) * 100}%` }} />
             </div>
           )}
 
           {habits.length === 0 ? (
-            <p className="mt-6 rounded-xl border border-dashed border-line-strong p-6 text-center text-muted">
-              No habits yet. Add your first one below.
-            </p>
+            <p className="mt-6 border-[1.5px] border-dashed border-ink p-6 text-center">No habits yet. Add your first one below.</p>
           ) : (
-            <ul className="mt-4 space-y-2">
+            <ul className="mt-4 space-y-2.5">
               {habits.map((h) => (
                 <HabitRow
                   key={h.id}
@@ -231,14 +255,15 @@ export function HabitsPage({ backend, user }: { backend: Backend; user: User }) 
                   done={done.get(h.id)?.has(viewDay) ?? false}
                   streak={streaks.get(h.id) ?? 0}
                   onToggle={() => void toggle(h.id)}
-                  onRename={(name) => rename(h.id, name)}
+                  onUpdate={(changes) => update(h.id, changes)}
                   onDelete={() => remove(h.id)}
                 />
               ))}
             </ul>
           )}
 
-          <form onSubmit={addHabit} className="mt-6 flex gap-2">
+          <form onSubmit={addHabit} className="mt-8 flex items-center gap-2 border-t-[1.5px] border-dashed border-ink pt-5">
+            <IconPicker value={addIcon} onChange={setNewIcon} seed={`new-${habits.length}`} />
             <label htmlFor="new-habit" className="sr-only">
               New habit name
             </label>
@@ -250,7 +275,7 @@ export function HabitsPage({ backend, user }: { backend: Backend; user: User }) 
               onChange={(e) => setNewName(e.target.value)}
               className="field min-w-0 flex-1"
             />
-            <button type="submit" disabled={adding || !newName.trim()} className="btn-primary shrink-0">
+            <button type="submit" disabled={adding || !newName.trim()} className="btn-ink shrink-0 px-3">
               Add habit
             </button>
           </form>

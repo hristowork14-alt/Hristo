@@ -3,6 +3,7 @@ import type { Day } from './dates';
 export interface Habit {
   id: string;
   name: string;
+  icon: string;
   position: number;
   created_at: string;
 }
@@ -17,13 +18,13 @@ export interface User {
   email: string;
 }
 
-export const DEFAULT_HABITS = [
-  'No junk food',
-  'Sleep 8h+',
-  'No short-form content',
-  'No phone before 12pm and 1 hour before bed',
-  '15 min creativity block',
-] as const;
+export const DEFAULT_HABITS: readonly { name: string; icon: string }[] = [
+  { name: 'No junk food', icon: '🚫🍔' },
+  { name: 'Sleep 8h+', icon: '🛏️' },
+  { name: 'No short-form content', icon: '🚫🎬' },
+  { name: 'No phone before 12pm and 1 hour before bed', icon: '📵' },
+  { name: '15 min creativity block', icon: '🎨' },
+];
 
 /** Everything the UI needs from the server. Supabase in production, localStorage in demo mode. */
 export interface Backend {
@@ -36,8 +37,8 @@ export interface Backend {
 
   listHabits(): Promise<Habit[]>;
   listChecks(): Promise<Check[]>;
-  addHabit(name: string, position: number): Promise<Habit>;
-  renameHabit(id: string, name: string): Promise<void>;
+  addHabit(name: string, icon: string, position: number): Promise<Habit>;
+  updateHabit(id: string, changes: { name: string; icon: string }): Promise<void>;
   deleteHabit(id: string): Promise<void>;
   setCheck(habitId: string, day: Day, done: boolean): Promise<void>;
 }

@@ -1,3 +1,4 @@
+import { suggestIcon } from './icons';
 import { DEFAULT_HABITS, type Backend, type Check, type Habit, type User } from './backend';
 
 /**
@@ -23,7 +24,13 @@ const KEY = 'habit-tracker-demo-v1';
 function load(): DemoDb {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as DemoDb;
+    if (raw) {
+      const db = JSON.parse(raw) as DemoDb;
+      // Demo data saved before icons existed: give each habit a suggested icon.
+      for (const acc of Object.values(db.accounts))
+        for (const h of acc.habits) h.icon ??= suggestIcon(h.name);
+      return db;
+    }
   } catch {
     /* fall through */
   }
@@ -75,7 +82,13 @@ export function createDemoBackend(): Backend {
         id: crypto.randomUUID(),
         email: email.trim(),
         password,
-        habits: DEFAULT_HABITS.map((name, position) => ({ id: crypto.randomUUID(), name, position, created_at: now })),
+        habits: DEFAULT_HABITS.map(({ name, icon }, position) => ({
+          id: crypto.randomUUID(),
+          name,
+          icon,
+          position,
+          created_at: now,
+        })),
         checks: [],
       };
       db.accounts[k] = acc;
@@ -105,17 +118,17 @@ export function createDemoBackend(): Backend {
     listHabits: () => mutate((acc) => [...acc.habits].sort((a, b) => a.position - b.position)),
     listChecks: () => mutate((acc) => [...acc.checks]),
 
-    addHabit: (name, position) =>
+    addHabit: (name, icon, position) =>
       mutate((acc) => {
-        const habit: Habit = { id: crypto.randomUUID(), name, position, created_at: new Date().toISOString() };
+        const habit: Habit = { id: crypto.randomUUID(), name, icon, position, created_at: new Date().toISOString() };
         acc.habits.push(habit);
         return habit;
       }),
 
-    renameHabit: (id, name) =>
+    updateHabit: (id, { name, icon }) =>
       mutate((acc) => {
         const h = acc.habits.find((x) => x.id === id);
-        if (h) h.name = name;
+        if (h) Object.assign(h, { name, icon });
       }),
 
     deleteHabit: (id) =>

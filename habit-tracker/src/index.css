@@ -1,65 +1,113 @@
 @import 'tailwindcss';
 
+/* Lo-Fi: a risograph-printed habit journal. Paper-yellow, ink, two riso inks,
+   three system faces colliding (Times / Helvetica / Courier), halftone + tape. */
 @theme {
-  --color-bg: #f7f6f3;
-  --color-surface: #ffffff;
-  --color-fg: #1c1b19;
-  --color-muted: #6b6860;
-  --color-muted-soft: #ecebe7;
-  --color-line: #e3e1db;
-  --color-line-strong: #c9c6bd;
-  --color-accent: #2f7d5b;
-  --color-accent-soft: #eaf4ee;
-  --color-flame: #c2510c;
-  --color-flame-soft: #fdeee2;
-  --color-danger: #c0362c;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-paper: #ede4cf;
+  --color-paper-deep: #e3d7b9;
+  --color-ink: #1a1a1a;
+  --color-ink-soft: #57503f;
+  --color-pink: #ff006e;
+  --color-teal: #00ffcc;
+  --color-sticker: #ffffff;
+  --font-serif: 'Times New Roman', Times, serif;
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-mono: 'Courier New', Courier, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #151513;
-    --color-surface: #1f1e1b;
-    --color-fg: #eceae4;
-    --color-muted: #a19d93;
-    --color-muted-soft: #2b2a26;
-    --color-line: #34322d;
-    --color-line-strong: #4a4740;
-    --color-accent: #4fae84;
-    --color-accent-soft: #1d2b24;
-    --color-flame: #f28c4b;
-    --color-flame-soft: #3a2517;
-    --color-danger: #ef6b60;
-    color-scheme: dark;
-  }
+:root {
+  color-scheme: light;
 }
 
 body {
-  background: var(--color-bg);
-  color: var(--color-fg);
+  background-color: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+}
+
+/* Riso misregistration: the pink and teal plates printed a few px off. */
+.riso {
+  text-shadow:
+    3px 0 var(--color-pink),
+    -3px 0 var(--color-teal);
+}
+.riso-sm {
+  text-shadow:
+    2px 0 var(--color-pink),
+    -2px 0 var(--color-teal);
+}
+
+/* Halftone dot screens. */
+.halftone {
+  background-image: radial-gradient(rgb(26 26 26 / 0.16) 1.1px, transparent 1.3px);
+  background-size: 7px 7px;
+}
+.halftone-pink {
+  background-image: radial-gradient(rgb(255 0 110 / 0.28) 1.3px, transparent 1.5px);
+  background-size: 6px 6px;
+}
+
+/* A strip of translucent tape with torn ends. */
+.tape {
+  position: absolute;
+  height: 1.6rem;
+  background: rgb(255 255 255 / 0.55);
+  box-shadow: 0 1px 0 rgb(26 26 26 / 0.12);
+  clip-path: polygon(3% 0, 97% 4%, 100% 30%, 96% 55%, 100% 80%, 97% 100%, 2% 96%, 0 70%, 4% 45%, 0 20%);
+  pointer-events: none;
+}
+
+/* Emoji sticker: white vinyl, ink keyline, hard offset shadow, stuck on slightly crooked. */
+.sticker {
+  display: grid;
+  place-items: center;
+  background: var(--color-sticker);
+  border: 1.5px solid var(--color-ink);
+  border-radius: 10px;
+  box-shadow: 2px 2px 0 var(--color-ink);
+  line-height: 1;
+  user-select: none;
+}
+
+@keyframes stamp {
+  /* Only the size animates: the stamp is never invisible, even if the animation stalls. */
+  0% {
+    transform: scale(1.6) rotate(var(--r, -8deg));
+  }
+  100% {
+    transform: scale(1) rotate(var(--r, -8deg));
+  }
+}
+.stamp-in {
+  transform: rotate(var(--r, -8deg));
+  animation: stamp 180ms steps(3, end);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp-in {
+    animation: none;
+  }
 }
 
 @layer components {
   .field {
-    @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-fg outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/25;
+    @apply w-full rounded-none border-[1.5px] border-ink bg-sticker px-3 py-2 font-sans text-ink outline-none placeholder:text-ink-soft focus:shadow-[3px_3px_0_var(--color-pink)];
   }
-  .btn-primary {
-    @apply rounded-lg bg-accent px-4 py-2 font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50;
+  .btn-ink {
+    @apply border-[1.5px] border-ink bg-ink px-4 py-2 font-sans font-bold text-paper shadow-[3px_3px_0_var(--color-pink)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none;
+  }
+  .btn-outline {
+    @apply border-[1.5px] border-ink bg-transparent px-3 py-2 font-sans font-bold text-ink hover:bg-paper-deep;
   }
   .btn-danger {
-    @apply rounded-lg bg-danger px-4 py-2 font-medium text-white hover:opacity-90 disabled:opacity-50;
-  }
-  .btn-ghost {
-    @apply rounded-lg px-3 py-2 font-medium text-muted hover:bg-muted-soft hover:text-fg;
+    @apply border-[1.5px] border-ink bg-pink px-4 py-2 font-sans font-bold text-ink shadow-[3px_3px_0_var(--color-ink)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-45;
   }
   .icon-btn {
-    @apply grid size-9 place-items-center rounded-lg text-muted hover:bg-muted-soft hover:text-fg;
+    @apply grid size-9 place-items-center text-ink-soft hover:bg-paper-deep hover:text-ink;
   }
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px dashed var(--color-pink);
   outline-offset: 2px;
 }

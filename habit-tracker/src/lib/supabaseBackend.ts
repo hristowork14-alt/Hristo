@@ -51,7 +51,7 @@ export function createSupabaseBackend(url: string, key: string): Backend {
     async listHabits() {
       const { data, error } = await sb
         .from('habits')
-        .select('id, name, position, created_at')
+        .select('id, name, icon, position, created_at')
         .order('position')
         .order('created_at');
       fail(error);
@@ -73,18 +73,18 @@ export function createSupabaseBackend(url: string, key: string): Backend {
       }
     },
 
-    async addHabit(name, position) {
+    async addHabit(name, icon, position) {
       const { data, error } = await sb
         .from('habits')
-        .insert({ name, position })
-        .select('id, name, position, created_at')
+        .insert({ name, icon, position })
+        .select('id, name, icon, position, created_at')
         .single();
       fail(error);
       return data as Habit;
     },
 
-    async renameHabit(id, name) {
-      const { error } = await sb.from('habits').update({ name }).eq('id', id);
+    async updateHabit(id, { name, icon }) {
+      const { error } = await sb.from('habits').update({ name, icon }).eq('id', id);
       fail(error);
     },
 
