@@ -1,6 +1,6 @@
 'use client';
-// Owner dashboard shell: checks the login, then shows four tabs.
-// Mobile-first: the tab bar sits at the bottom on phones and at the top on wider screens.
+// Dashboard shell: checks the login, finds the user's role, then shows that role's tabs.
+// The tab bar sits at the top (the bottom-right corner is taken by the host's badge).
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Conversations from '@/components/dashboard/Conversations';
@@ -27,7 +27,8 @@ export default function Dashboard() {
   const [salonName, setSalonName] = useState('');
   const [problem, setProblem] = useState('');
   const [tab, setTab] = useState<TabId>('today');
-  const [role, setRole] = useState<'owner' | 'staff'>('staff');
+  // Unknown until the server answers: no tabs are shown before that.
+  const [role, setRole] = useState<'owner' | 'staff' | null>(null);
 
   useEffect(() => {
     const supabase = supabaseBrowser();
@@ -63,20 +64,22 @@ export default function Dashboard() {
 
   return (
     <div className="dash">
+      <div className="dash-head">
       <header className="topbar">
         <div className="topbar-title">{salonName || 'SalonAgent'}</div>
         <button className="btn secondary small" onClick={logout}>Изход</button>
       </header>
       <nav className="tabbar" aria-label="Раздели">
-        {TABS.filter((t) => (TABS_FOR[role] as readonly string[]).includes(t.id)).map((t) => (
+        {role && TABS.filter((t) => (TABS_FOR[role] as readonly string[]).includes(t.id)).map((t) => (
           <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
             <span>{t.label}</span>
           </button>
         ))}
       </nav>
+      </div>
       <main className="dash-main">
-        {problem ? <p className="notice danger">{problem}</p> : (
+        {problem ? <p className="notice danger">{problem}</p> : !role ? <p className="hint">Зареждане…</p> : (
           <>
             {tab === 'today' && <Today token={token} />}
             {tab === 'chats' && <Conversations token={token} />}
