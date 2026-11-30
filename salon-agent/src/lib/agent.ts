@@ -145,34 +145,51 @@ export function setDefaultModel(model: ModelCall | null) {
   defaultModel = model ?? ((params) => callClaude(params));
 }
 
+/**
+ * True when we talk to api.anthropic.com directly (own ANTHROPIC_API_KEY). Through a
+ * gateway such as Netlify AI Gateway (which sets ANTHROPIC_BASE_URL) beta headers are not
+ * passed through, so we send a plain request instead.
+ */
+function directApi(): boolean {
+  const base = process.env.ANTHROPIC_BASE_URL;
+  return !base || base.includes('api.anthropic.com');
+}
+
+/** The same request without beta features (and without old thinking blocks to replay). */
+function plainParams(params: CreateParams): CreateParams {
+  return {
+    model: params.model,
+    max_tokens: params.max_tokens,
+    output_config: { effort: 'low' },
+    cache_control: { type: 'ephemeral' },
+    system: params.system,
+    tools: params.tools,
+    messages: stripThinking(params.messages),
+  };
+}
+
 export const callClaude: ModelCall = async (params) => {
-  client ??= new Anthropic(); // reads ANTHROPIC_API_KEY
+  client ??= new Anthropic(); // reads ANTHROPIC_API_KEY (+ ANTHROPIC_BASE_URL on Netlify AI Gateway)
+  if (!directApi()) return client.beta.messages.create(plainParams(params));
   try {
     return await client.beta.messages.create(params);
   } catch (e) {
-    // Safety net: if the account rejects one of the beta features above, retry once with a
-    // plain request (thinking blocks removed from history so nothing can mismatch).
+    // Safety net: if the account rejects one of the beta features, retry once plain.
     if (e instanceof Anthropic.BadRequestError) {
       console.warn(JSON.stringify({ at: 'agent', retryPlain: e.message }));
-      return client.beta.messages.create({
-        model: params.model,
-        max_tokens: params.max_tokens,
-        output_config: { effort: 'low' },
-        system: params.system,
-        tools: params.tools,
-        messages: stripThinking(params.messages),
-      });
+      return client.beta.messages.create(plainParams(params));
     }
     throw e;
   }
 };
 
+/** Removes thinking blocks; drops an assistant turn that had nothing else. */
 function stripThinking(messages: BetaMessageParam[]): BetaMessageParam[] {
-  return messages.map((m) =>
-    typeof m.content === 'string' || m.role !== 'assistant'
-      ? m
-      : { ...m, content: m.content.filter((b) => b.type !== 'thinking' && b.type !== 'redacted_thinking') },
-  );
+  return messages.flatMap((m) => {
+    if (typeof m.content === 'string' || m.role !== 'assistant') return [m];
+    const content = m.content.filter((b) => b.type !== 'thinking' && b.type !== 'redacted_thinking');
+    return content.length ? [{ ...m, content }] : [];
+  });
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────

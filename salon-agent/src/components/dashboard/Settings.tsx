@@ -1,6 +1,7 @@
 'use client';
 // "Салон" tab: salon details and opening hours. The agent uses them from the next message.
 import { useEffect, useState } from 'react';
+import { supabaseBrowser } from '@/lib/supabase-browser';
 import { ownerApi } from './api';
 
 interface Hours { weekday: number; open: string; close: string }
@@ -81,6 +82,33 @@ export default function Settings({ token, onSaved }: { token: string; onSaved: (
       <div className="savebar">
         <button className="btn" onClick={save} disabled={busy}>{busy ? 'Запазване…' : 'Запази промените'}</button>
       </div>
+      <PasswordChange />
+    </>
+  );
+}
+
+/** Lets the owner replace their (temporary) password. Uses Supabase Auth directly. */
+function PasswordChange() {
+  const [pw, setPw] = useState('');
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
+  async function change(e: React.FormEvent) {
+    e.preventDefault();
+    if (pw.length < 10) return setMsg({ kind: 'danger', text: 'Паролата трябва да е поне 10 знака.' });
+    const { error } = (await supabaseBrowser()?.auth.updateUser({ password: pw })) ?? { error: new Error('no auth') };
+    setPw('');
+    setMsg(error ? { kind: 'danger', text: 'Паролата не беше сменена. Опитайте отново.' } : { kind: 'ok', text: 'Паролата е сменена.' });
+  }
+  return (
+    <>
+      <h2 className="section-title">Вход</h2>
+      <form className="card form-stack" onSubmit={change}>
+        <div>
+          <label className="lbl" htmlFor="newpw">Нова парола (поне 10 знака)</label>
+          <input id="newpw" className="field" type="password" autoComplete="new-password" value={pw} onChange={(e) => { setPw(e.target.value); setMsg(null); }} />
+        </div>
+        <button className="btn secondary">Смени паролата</button>
+        {msg && <p className={`notice ${msg.kind}`} style={{ margin: 0 }}>{msg.text}</p>}
+      </form>
     </>
   );
 }

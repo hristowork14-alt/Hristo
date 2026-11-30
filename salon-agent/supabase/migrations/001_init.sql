@@ -2,8 +2,9 @@
 -- Run with `npm run db:migrate`, or paste into the Supabase SQL editor.
 -- All times are stored as timestamptz (UTC); each salon has its own timezone.
 
-create extension if not exists btree_gist;   -- needed for the double-booking constraint
-create extension if not exists pgcrypto;     -- gen_random_uuid()
+-- Extensions live in their own schema (Supabase convention). gen_random_uuid() is built in.
+create schema if not exists extensions;
+create extension if not exists btree_gist with schema extensions;   -- for the double-booking constraint
 
 -- One row per salon / barbershop.
 create table if not exists salons (
@@ -118,8 +119,7 @@ create table if not exists tool_calls (
 );
 
 -- Row Level Security: ON with no policies, so Supabase's public (anon) API can read nothing.
--- The server connects with the database role from DATABASE_URL, which bypasses RLS.
--- Phase 3 adds owner policies for the dashboard.
+-- Only the app's own database login (003_app_role.sql) gets a policy.
 alter table salons        enable row level security;
 alter table services      enable row level security;
 alter table staff         enable row level security;
