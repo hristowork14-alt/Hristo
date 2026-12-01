@@ -38,18 +38,16 @@ export default function BookPage() {
       <h1>Здравейте, {first}.</h1>
       <p className="salon">{me.salon ? me.salon.name : 'Салонът не е намерен.'}</p>
 
-      {me.salon?.ready ? (
+      {/* Always offer the chat — the same page a salon's copied chat link opens. If the salon
+          hasn't added services yet, the assistant itself says so and gives the salon's phone. */}
+      {me.salon && (
         <>
           <Link href={`/chat?salon=${me.salon.slug}`} className="btn big-cta">
             Запази час <Arrow size={32} />
           </Link>
           <p className="hint" style={{ marginTop: 12 }}>Записвате се на името {me.name}, телефон {me.phone}.</p>
         </>
-      ) : me.salon ? (
-        <p className="notice warn">
-          „{me.salon.name}“ все още подготвя онлайн записването.{me.salon.phone ? ` Обадете се на ${me.salon.phone}.` : ''}
-        </p>
-      ) : null}
+      )}
     </main>
   );
 }

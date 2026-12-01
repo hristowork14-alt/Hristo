@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import { getSql } from '@/lib/db';
 import { getSalonBySlug } from '@/lib/salon';
 import { verifyToken } from '@/lib/auth';
-import { clientSalonSlug, findClient } from '@/lib/me';
+import { findClient, resolveClientSalon } from '@/lib/me';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,8 +15,9 @@ export async function GET(req: Request) {
   // Logged-in clients get their own conversation, whatever session id the browser has.
   const user = req.headers.get('authorization') ? await verifyToken(req) : null;
   const client = user ? await findClient(user.email) : null;
-  if (client) {
-    url.searchParams.set('salon', clientSalonSlug());
+  const clientSalon = client ? await resolveClientSalon(client, url.searchParams.get('salon')) : null;
+  if (client && clientSalon) {
+    url.searchParams.set('salon', clientSalon.slug);
     url.searchParams.set('session_id', `client-${client.auth_user_id}`);
   }
   const sessionId = url.searchParams.get('session_id') ?? '';

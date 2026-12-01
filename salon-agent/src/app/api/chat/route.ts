@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { handleChat } from '@/lib/agent';
 import { verifyToken } from '@/lib/auth';
-import { clientSalonSlug, findClient } from '@/lib/me';
+import { findClient, resolveClientSalon } from '@/lib/me';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,9 +26,11 @@ export async function POST(req: Request) {
     // already knows their name and phone. Anyone else chats anonymously, as before.
     const user = req.headers.get('authorization') ? await verifyToken(req) : null;
     const client = user ? await findClient(user.email) : null;
-    const out = client
+    // The salon from the link the client opened (or their saved / default salon).
+    const clientSalon = client ? await resolveClientSalon(client, salon) : null;
+    const out = client && clientSalon
       ? await handleChat({
-          salonSlug: clientSalonSlug(), channel: 'web', externalId: `client-${client.auth_user_id}`, text: message,
+          salonId: clientSalon.id, channel: 'web', externalId: `client-${client.auth_user_id}`, text: message,
           customer: { name: client.name, phone: client.phone },
         })
       : await handleChat({ salonSlug: salon, channel: 'web', externalId: session_id, text: message });

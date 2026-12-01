@@ -11,9 +11,33 @@ export async function clientSalon(): Promise<Salon | null> {
   return getSalonBySlug(clientSalonSlug());
 }
 
-export async function findClient(email: string): Promise<(Customer & { id: string; auth_user_id: string }) | null> {
-  const [c] = await getSql()`select id, auth_user_id, name, phone from clients where lower(email) = lower(${email})`;
+export type ClientRow = Customer & { id: string; auth_user_id: string; salon_id: string | null };
+
+export async function findClient(email: string): Promise<ClientRow | null> {
+  const [c] = await getSql()`select id, auth_user_id, name, phone, salon_id from clients where lower(email) = lower(${email})`;
   return (c as never) ?? null;
+}
+
+/** The client's salon: the one they last chatted with (from a salon link), else the default. */
+export async function clientSalonFor(client: ClientRow): Promise<Salon | null> {
+  if (client.salon_id) {
+    const [s] = await getSql()<Salon[]>`select * from salons where id = ${client.salon_id}`;
+    if (s) return s;
+  }
+  return clientSalon();
+}
+
+/**
+ * Which salon a logged-in client is chatting with: the salon from the link they opened
+ * (if it exists), otherwise their saved salon / the default. The choice is remembered.
+ */
+export async function resolveClientSalon(client: ClientRow, requestedSlug?: string | null): Promise<Salon | null> {
+  const requested = requestedSlug ? await getSalonBySlug(requestedSlug) : null;
+  const salon = requested ?? (await clientSalonFor(client));
+  if (salon && salon.id !== client.salon_id) {
+    await getSql()`update clients set salon_id = ${salon.id} where id = ${client.id}`;
+  }
+  return salon;
 }
 
 export type Me =
@@ -35,7 +59,7 @@ export async function whoAmI(email: string): Promise<Me> {
 
   const client = await findClient(email);
   if (client) {
-    const salon = await clientSalon();
+    const salon = await clientSalonFor(client);
     let ready = false;
     if (salon) {
       const s = await setupStatus(salon);

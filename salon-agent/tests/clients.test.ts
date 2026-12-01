@@ -44,7 +44,7 @@ describe('client sign-up and /api/me', () => {
     expect(await me('nobody@example.com')).toMatchObject({ type: 'none' });
   });
 
-  it('a salon without services or barbers is not ready for clients', async () => {
+  it('a salon without services or barbers reports ready=false (the chat is still offered)', async () => {
     await signup({ kind: 'client', name: 'Петър', phone: '0888123456', email: 'petar@mail.bg', password: 'petar-password' });
     await env.sql`update services set active = false`;
     expect((await me('petar@mail.bg')).salon.ready).toBe(false);
@@ -83,7 +83,7 @@ describe('chat with a logged-in client', () => {
     const [conv] = await env.sql`select c.external_id, c.customer_phone, s.slug from conversations c join salons s on s.id = c.salon_id`;
     expect(conv.external_id).toMatch(/^client-/);
     expect(conv.customer_phone).toBe('+359888123456');
-    expect(conv.slug).toBe('demo-barber'); // CLIENT_SALON_SLUG / default, not what the browser asked for
+    expect(conv.slug).toBe('demo-barber'); // unknown salon in the link -> the client's default salon
   });
 
   it('an anonymous chat still has to give a name and phone', async () => {
@@ -97,5 +97,51 @@ describe('chat with a logged-in client', () => {
     await handleChat({ salonId: env.salon.id, channel: 'web', externalId: 'anon-12345', text: 'Утре в 15', now: NOW, model: fake.model });
     const [{ n }] = await env.sql`select count(*)::int as n from bookings`;
     expect(n).toBe(0);
+  });
+});
+
+describe('client registration validation', () => {
+  const base = { kind: 'client', name: 'Иван Иванов', password: 'ivan-password' };
+  const err = async (body: object) => (await (await signup({ ...base, ...body })).json()).error;
+
+  it('phone must be valid for the chosen country (dial code selector)', async () => {
+    expect(await err({ email: 'a1@abv.bg', phone: '0888 123 456', country: 'BG' })).toBeUndefined();
+    expect(await err({ email: 'a2@abv.bg', phone: '691 234 5678', country: 'GR' })).toBeUndefined();
+    expect(await err({ email: 'a3@abv.bg', phone: '123', country: 'BG' })).toBe('invalid_phone');
+    expect(await err({ email: 'a4@abv.bg', phone: '0888 12', country: 'BG' })).toBe('invalid_phone'); // too short
+    expect(await err({ email: 'a5@abv.bg', phone: '+30 691 234 5678', country: 'BG' })).toBe('invalid_phone'); // Greek number, Bulgaria chosen
+    const phones = (await env.sql`select phone from clients order by created_at`).map((r) => r.phone);
+    expect(phones).toEqual(['+359888123456', '+306912345678']);
+  });
+
+  it('email must be a real address; gmail.com and abv.bg are accepted', async () => {
+    expect(await err({ email: 'ivan@abv.bg', phone: '0888111222' })).toBeUndefined();
+    expect(await err({ email: 'ivan@gmail.com', phone: '0888111223' })).toBeUndefined();
+    for (const bad of ['ivan@abv', 'ivan.abv.bg', 'ivan@ abv.bg', '@abv.bg', 'ivan@abv.b']) {
+      expect(await err({ email: bad, phone: '0888111224' })).toBe('invalid_email');
+    }
+  });
+
+  it('registering from a salon link remembers that salon', async () => {
+    const [other] = await env.sql`insert into salons (slug, name) values ('beni-test', 'Beni Test') returning id`;
+    await signup({ ...base, email: 'link@abv.bg', phone: '0888111225', salon: 'beni-test' });
+    expect((await me('link@abv.bg')).salon).toMatchObject({ slug: 'beni-test', name: 'Beni Test' });
+    void other;
+  });
+});
+
+describe('logged-in client chats with the salon from the link', () => {
+  it('opening another salon’s chat link switches the client to that salon and remembers it', async () => {
+    await env.sql`insert into salons (slug, name) values ('beni-test', 'Beni Test')`;
+    await signup({ kind: 'client', name: 'Петър', phone: '0888123456', email: 'petar@mail.bg', password: 'petar-password' });
+    expect((await me('petar@mail.bg')).salon.slug).toBe('demo-barber'); // default (CLIENT_SALON_SLUG)
+    setDefaultModel(scriptedModel([{ text: 'Здравейте от Beni!' }]).model);
+    await chatPOST(new Request('http://x/api/chat', {
+      method: 'POST', headers: { authorization: 'Bearer petar@mail.bg' },
+      body: JSON.stringify({ session_id: 'browser-session-2', message: 'Здравейте', salon: 'beni-test' }),
+    }));
+    const [conv] = await env.sql`select s.slug, c.customer_name from conversations c join salons s on s.id = c.salon_id`;
+    expect(conv).toEqual({ slug: 'beni-test', customer_name: 'Петър' });
+    expect((await me('petar@mail.bg')).salon.slug).toBe('beni-test');
   });
 });

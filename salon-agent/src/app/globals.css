@@ -250,3 +250,9 @@ label.lbl { display: block; font-size: 13px; font-weight: 700; color: var(--ink)
 .snippet { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--panel); padding: 10px 12px; font-size: 13px; margin: 6px 0 0; font-family: ui-monospace, Menlo, Consolas, monospace; }
 .copyrow { display: flex; gap: 8px; align-items: flex-start; }
 .copyrow .snippet { flex: 1; min-width: 0; display: block; margin: 0; }
+
+/* Field validation: red rule under the field and the message right below it. */
+.field[aria-invalid='true'] { border-bottom: 2px solid var(--red); padding-bottom: 9px; }
+.field-error { color: var(--red); font-size: 14px; font-weight: 700; margin: 6px 0 0; }
+.phone-row { display: grid; grid-template-columns: minmax(0, 11rem) 1fr; gap: 12px; }
+.phone-country { padding-right: 4px; }

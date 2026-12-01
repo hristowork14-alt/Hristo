@@ -5,7 +5,7 @@
 // so abuse is limited by rate limits and by owner approval for staff.
 import { z } from 'zod';
 import { getSql, type Sql } from './db';
-import { normalizePhone } from './tools';
+import { isValidEmail, toE164 } from './validate';
 
 const HOUR = 3600_000;
 const PER_IP_PER_HOUR = 5;
@@ -118,22 +118,28 @@ export function clientIp(req: Request): string {
 
 export const ClientInput = z.object({
   kind: z.literal('client'),
-  email,
+  // Email and phone are checked in createClientSignup, so each gets its own clear error.
+  email: z.string().trim().toLowerCase().max(200),
   password,
   name: z.string().trim().min(2).max(80),
-  phone: z.string().trim().min(5).max(30),
+  phone: z.string().trim().min(1).max(30),
+  country: z.string().trim().toUpperCase().length(2).optional().default('BG'),
+  salon: z.string().trim().max(80).optional(), // slug of the salon whose link they came from
 });
 
 /** New client: login + client profile (name, phone) the booking agent uses. */
 export async function createClientSignup(input: z.infer<typeof ClientInput>, ip: string, now = new Date()): Promise<SignupResult> {
-  const phone = normalizePhone(input.phone);
+  if (!isValidEmail(input.email)) return { ok: false, error: 'invalid_email', status: 400 };
+  const phone = toE164(input.phone, input.country);
   if (!phone) return { ok: false, error: 'invalid_phone', status: 400 };
   const sql = getSql();
   if (!(await rateLimit(sql, ip, 'client', now))) return { ok: false, error: 'too_many_attempts', status: 429 };
+  const [salon] = input.salon ? await sql`select id from salons where slug = ${input.salon}` : [];
   return sql.begin(async (tx) => {
     const [{ uid }] = await tx`select private.create_login(${input.email}, ${input.password}) as uid`;
     if (!uid) return { ok: false, error: 'email_taken', status: 409 } as SignupResult;
-    await tx`insert into clients (auth_user_id, email, name, phone) values (${uid}, ${input.email}, ${input.name}, ${phone})`;
+    await tx`insert into clients (auth_user_id, email, name, phone, salon_id)
+             values (${uid}, ${input.email}, ${input.name}, ${phone}, ${salon?.id ?? null})`;
     console.log(JSON.stringify({ at: 'signup', kind: 'client' }));
     return { ok: true } as SignupResult;
   });
