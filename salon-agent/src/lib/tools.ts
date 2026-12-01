@@ -9,11 +9,18 @@ import type { Sql } from './db';
 import { findService, listHours, listServices, listStaff, type Salon, type Service } from './salon';
 import { addDays, BG_WEEKDAYS, EN_WEEKDAYS, fromLocal, toLocal, weekdayOf } from './time';
 
+/** A logged-in client: their details fill in name/phone in the booking tools. */
+export interface Customer {
+  name: string;
+  phone: string;
+}
+
 export interface ToolContext {
   sql: Sql;
   salon: Salon;
   conversationId: string;
   now: Date;
+  customer?: Customer;
 }
 
 // ── Schemas shown to Claude ────────────────────────────────────────────────────
@@ -49,13 +56,13 @@ export const TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = [
     input_schema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: "Customer's name" },
-        phone: { type: 'string', description: "Customer's phone number, e.g. 0888123456 or +359888123456" },
+        name: { type: 'string', description: "Customer's name (leave out if the customer is logged in)" },
+        phone: { type: 'string', description: "Customer's phone number, e.g. 0888123456 or +359888123456 (leave out if the customer is logged in)" },
         service: { type: 'string', description: 'Service id from get_services' },
         slot: { type: 'string', description: 'Start time as "YYYY-MM-DD HH:MM", salon local time' },
         barber: { type: 'string', description: 'Optional: barber name if the customer asked for a specific one' },
       },
-      required: ['name', 'phone', 'service', 'slot'],
+      required: ['service', 'slot'],
       additionalProperties: false,
     },
   },
@@ -68,10 +75,10 @@ export const TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = [
       type: 'object',
       properties: {
         booking_id: { type: 'string', description: 'Booking code the customer received, e.g. K7M2QX' },
-        phone: { type: 'string', description: 'Phone number used for the booking' },
+        phone: { type: 'string', description: 'Phone number used for the booking (leave out if the customer is logged in)' },
         new_slot: { type: 'string', description: 'Optional: new start time "YYYY-MM-DD HH:MM". Leave out to cancel.' },
       },
-      required: ['booking_id', 'phone'],
+      required: ['booking_id'],
       additionalProperties: false,
     },
   },
@@ -100,15 +107,15 @@ const inputs = {
   get_services: z.object({}).passthrough(),
   check_availability: z.object({ service: z.string().min(1), date: z.string().regex(dateRe) }),
   book_appointment: z.object({
-    name: z.string().trim().min(2).max(80),
-    phone: z.string().min(1).max(30),
+    name: z.string().trim().min(2).max(80).optional().nullable(),
+    phone: z.string().min(1).max(30).optional().nullable(),
     service: z.string().min(1),
     slot: z.string().regex(slotRe),
     barber: z.string().optional().nullable(),
   }),
   cancel_or_reschedule: z.object({
     booking_id: z.string().min(4).max(20),
-    phone: z.string().min(1).max(30),
+    phone: z.string().min(1).max(30).optional().nullable(),
     new_slot: z.string().regex(slotRe).optional().nullable(),
   }),
   handoff_to_human: z.object({ reason: z.string().min(1).max(500) }),
@@ -202,7 +209,11 @@ const HANDLERS: { [N in ToolName]: Handler<N> } = {
     return { ok: true, data: result };
   },
 
-  async book_appointment({ name, phone, service, slot, barber }, ctx) {
+  async book_appointment({ name: givenName, phone: givenPhone, service, slot, barber }, ctx) {
+    // A logged-in client's details are used; otherwise the model must pass them.
+    const name = ctx.customer?.name ?? givenName ?? '';
+    const phone = ctx.customer?.phone ?? givenPhone ?? '';
+    if (name.trim().length < 2 || !phone) return fail('missing_name_or_phone', { hint: "Ask for the customer's name and phone number" });
     const normalizedPhone = normalizePhone(phone);
     if (!normalizedPhone) return fail('invalid_phone', { hint: 'Ask the customer for a valid phone number' });
     const svc = findService(await listServices(ctx.salon.id), service);
@@ -255,7 +266,8 @@ const HANDLERS: { [N in ToolName]: Handler<N> } = {
     return fail('slot_just_taken', { hint: 'Check availability again and offer another time' });
   },
 
-  async cancel_or_reschedule({ booking_id, phone, new_slot }, ctx) {
+  async cancel_or_reschedule({ booking_id, phone: givenPhone, new_slot }, ctx) {
+    const phone = ctx.customer?.phone ?? givenPhone ?? '';
     const [booking] = await ctx.sql`
       select b.*, s.name_bg, s.name_en, s.duration_min from bookings b join services s on s.id = b.service_id
       where b.salon_id = ${ctx.salon.id} and b.code = ${booking_id.trim().toUpperCase()}`;

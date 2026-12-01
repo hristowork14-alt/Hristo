@@ -4,12 +4,21 @@
 import { NextResponse } from 'next/server';
 import { getSql } from '@/lib/db';
 import { getSalonBySlug } from '@/lib/salon';
+import { verifyToken } from '@/lib/auth';
+import { clientSalonSlug, findClient } from '@/lib/me';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
+  // Logged-in clients get their own conversation, whatever session id the browser has.
+  const user = req.headers.get('authorization') ? await verifyToken(req) : null;
+  const client = user ? await findClient(user.email) : null;
+  if (client) {
+    url.searchParams.set('salon', clientSalonSlug());
+    url.searchParams.set('session_id', `client-${client.auth_user_id}`);
+  }
   const sessionId = url.searchParams.get('session_id') ?? '';
   if (!/^[\w-]{8,100}$/.test(sessionId)) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const salon = await getSalonBySlug(url.searchParams.get('salon') || process.env.DEFAULT_SALON_SLUG || 'demo-barber');

@@ -1,0 +1,101 @@
+// Client accounts: sign-up, /api/me routing, and a chat that already knows who the client is.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { POST as signupPOST } from '../src/app/api/signup/route';
+import { GET as meGET } from '../src/app/api/me/route';
+import { POST as chatPOST } from '../src/app/api/chat/route';
+import { handleChat, setDefaultModel } from '../src/lib/agent';
+import { setVerifier } from '../src/lib/auth';
+import { lastToolResults, NOW, resetDb, scriptedModel } from './helpers';
+
+let env: Awaited<ReturnType<typeof resetDb>>;
+let ip = 0;
+beforeEach(async () => {
+  env = await resetDb();
+  await env.sql`insert into salon_members (salon_id, email, role) values (${env.salon.id}, 'owner@example.com', 'owner')`;
+  setVerifier(async (t) => (t.includes('@') ? { id: t, email: t } : null)); // token = email (tests only)
+});
+afterEach(() => {
+  setVerifier(null);
+  setDefaultModel(null);
+});
+
+const signup = (body: object) =>
+  signupPOST(new Request('http://x', { method: 'POST', headers: { 'x-nf-client-connection-ip': `10.1.0.${++ip}` }, body: JSON.stringify(body) }));
+const me = async (email: string) => (await meGET(new Request('http://x', { headers: { authorization: `Bearer ${email}` } }))).json();
+
+describe('client sign-up and /api/me', () => {
+  it('stores a normalised phone; a bad phone is refused', async () => {
+    const ok = await signup({ kind: 'client', name: 'Петър Петров', phone: '0888 123 456', email: 'Petar@Mail.bg', password: 'petar-password' });
+    expect(ok.status).toBe(200);
+    const [c] = await env.sql`select name, phone, email from clients`;
+    expect(c).toEqual({ name: 'Петър Петров', phone: '+359888123456', email: 'petar@mail.bg' });
+    const bad = await signup({ kind: 'client', name: 'Ана', phone: 'не знам', email: 'ana@mail.bg', password: 'ana-password-1' });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toBe('invalid_phone');
+  });
+
+  it('tells the app what each account is', async () => {
+    await signup({ kind: 'client', name: 'Петър', phone: '0888123456', email: 'petar@mail.bg', password: 'petar-password' });
+    const client = await me('petar@mail.bg');
+    expect(client).toMatchObject({ type: 'client', name: 'Петър', phone: '+359888123456', salon: { slug: 'demo-barber', ready: true } });
+    expect(await me('owner@example.com')).toMatchObject({ type: 'owner', salon: { name: 'Барбър Студио Витоша' } });
+    await env.sql`insert into salon_members (salon_id, email, role, status) values (${env.salon.id}, 'new@barber.bg', 'staff', 'pending')`;
+    expect(await me('new@barber.bg')).toMatchObject({ type: 'pending' });
+    expect(await me('nobody@example.com')).toMatchObject({ type: 'none' });
+  });
+
+  it('a salon without services or barbers is not ready for clients', async () => {
+    await signup({ kind: 'client', name: 'Петър', phone: '0888123456', email: 'petar@mail.bg', password: 'petar-password' });
+    await env.sql`update services set active = false`;
+    expect((await me('petar@mail.bg')).salon.ready).toBe(false);
+  });
+});
+
+describe('chat with a logged-in client', () => {
+  it('the agent gets name + phone; booking needs neither in the tool call', async () => {
+    await signup({ kind: 'client', name: 'Петър Петров', phone: '0888 123 456', email: 'petar@mail.bg', password: 'petar-password' });
+    const fake = scriptedModel([
+      { tools: [{ name: 'book_appointment', input: { service: env.svc('Мъжко подстригване').id, slot: '2026-11-17 15:00' } }] },
+      (req) => ({ text: `Записах ви! Код ${lastToolResults(req)[0].data.booking_code}` }),
+    ]);
+    const [client] = await env.sql`select auth_user_id, name, phone from clients`;
+    const out = await handleChat({
+      salonId: env.salon.id, channel: 'web', externalId: `client-${client.auth_user_id}`, text: 'Утре в 15', now: NOW,
+      model: fake.model, customer: { name: client.name, phone: client.phone },
+    });
+    expect(out.reply).toMatch(/Записах ви! Код [A-Z2-9]{6}/);
+    expect(fake.requests[0].system).toContain('Name: Петър Петров');
+    expect(fake.requests[0].system).toContain('Phone: +359888123456');
+    const [b] = await env.sql`select customer_name, customer_phone from bookings`;
+    expect(b).toEqual({ customer_name: 'Петър Петров', customer_phone: '+359888123456' });
+  });
+
+  it('POST /api/chat with a client token uses the client conversation and details', async () => {
+    await signup({ kind: 'client', name: 'Петър', phone: '0888123456', email: 'petar@mail.bg', password: 'petar-password' });
+    const fake = scriptedModel([{ text: 'Здравейте, Петър!' }]);
+    setDefaultModel(fake.model);
+    const res = await chatPOST(new Request('http://x/api/chat', {
+      method: 'POST',
+      headers: { authorization: 'Bearer petar@mail.bg' },
+      body: JSON.stringify({ session_id: 'browser-session-1', message: 'Здравейте', salon: 'some-other-salon' }),
+    }));
+    expect((await res.json()).reply).toBe('Здравейте, Петър!');
+    const [conv] = await env.sql`select c.external_id, c.customer_phone, s.slug from conversations c join salons s on s.id = c.salon_id`;
+    expect(conv.external_id).toMatch(/^client-/);
+    expect(conv.customer_phone).toBe('+359888123456');
+    expect(conv.slug).toBe('demo-barber'); // CLIENT_SALON_SLUG / default, not what the browser asked for
+  });
+
+  it('an anonymous chat still has to give a name and phone', async () => {
+    const fake = scriptedModel([
+      { tools: [{ name: 'book_appointment', input: { service: env.svc('Мъжко подстригване').id, slot: '2026-11-17 15:00' } }] },
+      (req) => {
+        expect(lastToolResults(req)[0].data.error).toBe('missing_name_or_phone');
+        return { text: 'Как се казвате и какъв е телефонът ви?' };
+      },
+    ]);
+    await handleChat({ salonId: env.salon.id, channel: 'web', externalId: 'anon-12345', text: 'Утре в 15', now: NOW, model: fake.model });
+    const [{ n }] = await env.sql`select count(*)::int as n from bookings`;
+    expect(n).toBe(0);
+  });
+});

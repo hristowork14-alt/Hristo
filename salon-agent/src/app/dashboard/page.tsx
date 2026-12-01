@@ -9,6 +9,7 @@ import Settings, { PasswordChange } from '@/components/dashboard/Settings';
 import Today from '@/components/dashboard/Today';
 import { ownerApi } from '@/components/dashboard/api';
 import { supabaseBrowser } from '@/lib/supabase-browser';
+import { fetchMe } from '@/lib/where-next';
 
 const TABS = [
   { id: 'today', label: 'Часове', icon: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z' },
@@ -36,15 +37,15 @@ export default function Dashboard() {
 
   useEffect(() => {
     const supabase = supabaseBrowser();
-    if (!supabase) return router.replace('/login');
+    if (!supabase) return router.replace('/');
     supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) router.replace('/login');
+      if (!data.session) router.replace('/');
       else setToken(data.session.access_token);
     });
     // Keep the token fresh (Supabase refreshes it in the background).
     const { data } = supabase.auth.onAuthStateChange((_e, session) => {
       if (session) setToken(session.access_token);
-      else router.replace('/login');
+      else router.replace('/');
     });
     return () => data.subscription.unsubscribe();
   }, [router]);
@@ -55,19 +56,26 @@ export default function Dashboard() {
       .then((d) => {
         setSalonName(d.salon.name);
         setRole(d.me.role);
+        // First tab: ?tab=… if this role has it; otherwise owners start on the services table.
+        const wanted = new URLSearchParams(window.location.search).get('tab');
+        const allowed = TABS_FOR[d.me.role] as readonly string[];
+        setTab((wanted && allowed.includes(wanted) ? wanted : d.me.role === 'owner' ? 'services' : 'today') as TabId);
         setMe(d.me.email);
       })
       .catch((e) => {
         const err = e.data?.error;
         if (err === 'pending_approval') setBlocked({ kind: 'pending', salon: e.data.salon });
-        else if (err === 'no_salon_for_this_account') setBlocked({ kind: 'nosalon' });
+        else if (err === 'no_salon_for_this_account') {
+          // A client account belongs on the booking page, not here.
+          fetchMe(token).then((m) => (m?.type === 'client' ? router.replace('/book') : setBlocked({ kind: 'nosalon' })));
+        }
         else setProblem('Не успяхме да заредим таблото. Опитайте да презаредите страницата.');
       });
   }, [token, reload]);
 
   async function logout() {
     await supabaseBrowser()?.auth.signOut();
-    router.replace('/login');
+    router.replace('/');
   }
 
   if (!token) return <main className="auth-wrap"><p className="hint">Зареждане…</p></main>;
@@ -148,7 +156,7 @@ function NoAccess({ token, blocked, onRetry }: {
         </div>
       </form>
       {msg && <p className={`notice ${msg.kind}`} style={{ margin: 0 }}>{msg.text}</p>}
-      <p className="hint" style={{ margin: 0 }}>Собственик сте? Създайте салон от страницата за вход → „Нов акаунт“ → „Имам салон“ (с друг имейл).</p>
+      <p className="hint" style={{ margin: 0 }}>Собственик сте? Излезте и изберете „Собственик“ → „Регистрация“ (с друг имейл).</p>
     </div>
   );
 }

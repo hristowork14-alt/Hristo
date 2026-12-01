@@ -1,23 +1,44 @@
-// Demo home page: a pretend salon website. The big button opens the salon's chat full screen.
+'use client';
+// Start screen: choose who you are — client, salon owner or barber.
+// Logged-in people are sent straight to their place.
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import Arrow from '@/components/Arrow';
+import { accessToken, destination, fetchMe } from '@/lib/where-next';
 
-export default function Home() {
+const ROLES = [
+  { as: 'client', title: 'Клиент', sub: 'Запазете час онлайн' },
+  { as: 'owner', title: 'Собственик', sub: 'Услуги, цени, работно време и екип' },
+  { as: 'barber', title: 'Бръснар', sub: 'Часовете и разговорите в салона' },
+];
+
+export default function Start() {
+  const router = useRouter();
+  useEffect(() => {
+    accessToken().then(async (token) => {
+      if (token) router.replace(destination(await fetchMe(token)));
+    });
+  }, [router]);
+
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: '32px 16px 96px' }}>
-      <p className="hint" style={{ margin: 0 }}>Демо сайт на салон</p>
-      <h1 style={{ fontSize: 32, lineHeight: 1.15, margin: '6px 0 12px' }}>Барбър Студио Витоша</h1>
-      <p style={{ maxWidth: 520 }}>
-        Класическо подстригване, брада и бръснене с горещ пешкир в центъра на София. Запазете час по всяко време — онлайн
-        рецепцията отговаря веднага, на български и английски.
-      </p>
-
-      <Link href="/chat?salon=demo-barber" className="btn big-cta">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
-        </svg>
-        Запази час онлайн
-      </Link>
-      <p className="hint" style={{ textAlign: 'center', marginTop: 8 }}>Отговаря веднага, 24/7 — на български и английски</p>
+    <main className="start">
+      <div className="wordmark"><span>SalonAgent</span></div>
+      <h1>Запазете час. Управлявайте салона.</h1>
+      <p className="lede">Онлайн рецепция за бръснарници: отговаря веднага, на български и английски, и записва часове директно в графика.</p>
+      <nav aria-label="Изберете кой сте">
+        <ol className="index">
+          {ROLES.map((r, i) => (
+            <li key={r.as}>
+              <Link href={`/login?as=${r.as}`} className="index-row">
+                <span className="no">{String(i + 1).padStart(2, '0')}</span>
+                <span className="title">{r.title}<span className="sub">{r.sub}</span></span>
+                <span className="arrow"><Arrow /></span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </nav>
     </main>
   );
 }

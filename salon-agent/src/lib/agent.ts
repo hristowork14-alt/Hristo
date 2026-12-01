@@ -4,7 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { getSql } from './db';
 import { buildSystemPrompt } from './prompt';
 import { getSalonById, getSalonBySlug, listHours, type Salon } from './salon';
-import { runTool, TOOL_DEFINITIONS } from './tools';
+import { runTool, TOOL_DEFINITIONS, type Customer } from './tools';
 
 type BetaMessage = Anthropic.Beta.BetaMessage;
 type BetaMessageParam = Anthropic.Beta.BetaMessageParam;
@@ -17,7 +17,8 @@ export interface ChatInput {
   salonSlug?: string;
   salonId?: string;
   channel: 'web' | 'telegram' | 'test';
-  externalId: string; // session_id for web, chat id for Telegram
+  externalId: string; // session_id for web, chat id for Telegram, client-<id> for logged-in clients
+  customer?: Customer; // logged-in client: the agent never asks for name/phone
   text: string;
   now?: Date; // injectable clock for tests
   model?: ModelCall;
@@ -63,7 +64,11 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
   messages.push(userMsg);
   await saveMessage(conversationId, userMsg, input.text);
 
-  const system = buildSystemPrompt(salon, await listHours(salon.id), now);
+  if (input.customer) {
+    await sql`update conversations set customer_name = ${input.customer.name}, customer_phone = ${input.customer.phone}
+              where id = ${conversationId}`;
+  }
+  const system = buildSystemPrompt(salon, await listHours(salon.id), now, input.customer);
   const callModel = input.model ?? defaultModel;
   let reply = '';
 
@@ -75,7 +80,7 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
       if (response.stop_reason === 'refusal') {
         // Safety classifier declined. Don't replay the refused turn; hand off to a person.
         console.warn(JSON.stringify({ at: 'agent', conversation: conversationId, refusal: response.stop_details }));
-        await runTool('handoff_to_human', { reason: 'Model declined to answer (refusal)' }, { sql, salon, conversationId, now });
+        await runTool('handoff_to_human', { reason: 'Model declined to answer (refusal)' }, { sql, salon, conversationId, now, customer: input.customer });
         reply = fallbackReply(salon, 'handoff');
         break;
       }
@@ -94,7 +99,7 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       for (const block of response.content) {
         if (block.type !== 'tool_use') continue;
-        const result = await runTool(block.name, block.input, { sql, salon, conversationId, now });
+        const result = await runTool(block.name, block.input, { sql, salon, conversationId, now, customer: input.customer });
         results.push({ type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(result.data), is_error: !result.ok });
       }
       const toolMsg: BetaMessageParam = { role: 'user', content: results };

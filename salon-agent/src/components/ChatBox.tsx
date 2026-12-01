@@ -3,6 +3,7 @@
 // Keeps a random session id per salon in localStorage, so a returning visitor continues
 // the same conversation (and sees any follow-up or reminder sent meanwhile).
 import { useEffect, useRef, useState } from 'react';
+import { accessToken } from '@/lib/where-next';
 
 type Line = { from: 'me' | 'agent'; text: string };
 
@@ -19,7 +20,14 @@ function storedSessionId(salon: string): string {
   }
 }
 
-export default function ChatBox({ salon, onClose, onBack }: { salon: string; onClose?: () => void; onBack?: () => void }) {
+/**
+ * useAccount: on the full-screen chat page, a logged-in client is identified (their own
+ * conversation, name and phone already known). The embedded widget never sends the login.
+ */
+export default function ChatBox({ salon, onClose, onBack, useAccount = false }: {
+  salon: string; onClose?: () => void; onBack?: () => void; useAccount?: boolean;
+}) {
+  const [auth, setAuth] = useState<Record<string, string>>({});
   const [sessionId, setSessionId] = useState('');
   const [salonName, setSalonName] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
@@ -32,11 +40,14 @@ export default function ChatBox({ salon, onClose, onBack }: { salon: string; onC
     setSessionId(id);
     const q = `salon=${encodeURIComponent(salon)}`;
     fetch(`/api/salon?${q}`).then((r) => r.json()).then((d) => setSalonName(d.name ?? '')).catch(() => {});
-    fetch(`/api/chat/history?${q}&session_id=${id}`)
-      .then((r) => r.json())
-      .then((d) => Array.isArray(d.messages) && setLines(d.messages))
-      .catch(() => {});
-  }, [salon]);
+    (async () => {
+      const token = useAccount ? await accessToken() : null;
+      const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
+      setAuth(headers);
+      const d = await fetch(`/api/chat/history?${q}&session_id=${id}`, { headers }).then((r) => r.json()).catch(() => null);
+      if (Array.isArray(d?.messages)) setLines(d.messages);
+    })();
+  }, [salon, useAccount]);
 
   // Block body on purpose: effects must not return a value (scrollIntoView may return a Promise).
   useEffect(() => {
@@ -53,7 +64,7 @@ export default function ChatBox({ salon, onClose, onBack }: { salon: string; onC
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...auth },
         body: JSON.stringify({ session_id: sessionId, message, salon }),
       });
       const data = await res.json();

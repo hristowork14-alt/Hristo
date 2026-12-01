@@ -1,44 +1,52 @@
 'use client';
-// Login and sign-up.
-//  Вход        — email + password (Supabase Auth).
-//  Нов акаунт  — "Имам салон": creates a login + a new salon, then logs straight in.
-//                "Работя в салон": creates a login + a join request; the owner approves it.
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+// Login and registration for one role, chosen on the start screen (/login?as=client|owner|barber).
+//  client  — name, phone, email, password. The booking chat then knows who they are.
+//  owner   — creates a new salon and logs straight in (opens on the services table).
+//  barber  — sends a join request with the salon's code; the owner approves it.
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase-browser';
+import { destination, fetchMe } from '@/lib/where-next';
 
-type Mode = 'login' | 'signup';
-type Kind = 'owner' | 'staff';
+type Role = 'client' | 'owner' | 'barber';
+const ROLE: Record<Role, { no: string; title: string; signup: string }> = {
+  client: { no: '01', title: 'Клиент', signup: 'Регистрирайте се веднъж — после записвате час без да въвеждате име и телефон.' },
+  owner: { no: '02', title: 'Собственик', signup: 'Създайте салона си. След това добавете услугите, майсторите и работното време.' },
+  barber: { no: '03', title: 'Бръснар', signup: 'Въведете кода на салона от собственика. Той одобрява заявката ви.' },
+};
 
-const SIGNUP_ERRORS: Record<string, string> = {
-  email_taken: 'Този имейл вече има акаунт. Влезте от „Вход“ (ако работите в салон, след вход можете да поискате достъп с кода).',
+const ERRORS: Record<string, string> = {
+  email_taken: 'Този имейл вече има акаунт. Влезте от „Вход“.',
   password_too_short: 'Паролата трябва да е поне 10 знака.',
+  invalid_phone: 'Невалиден телефонен номер. Пример: 0888 123 456.',
   bad_join_code: 'Няма салон с този код. Проверете го при собственика.',
   too_many_attempts: 'Твърде много опити от тази връзка. Опитайте пак след час.',
   too_many_pending: 'Този салон има много чакащи заявки. Помолете собственика да ги прегледа.',
   invalid_request: 'Проверете полетата — нещо липсва или е невалидно.',
 };
 
-export default function LoginPage() {
+function Login() {
   const router = useRouter();
   const supabase = supabaseBrowser();
-  const [mode, setMode] = useState<Mode>('login');
-  const [kind, setKind] = useState<Kind>('owner');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [salonName, setSalonName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [joinCode, setJoinCode] = useState('');
+  const asParam = useSearchParams().get('as');
+  const role: Role = asParam === 'owner' || asParam === 'barber' ? asParam : 'client';
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [f, setF] = useState({ email: '', password: '', name: '', phone: '', salonName: '', joinCode: '' });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
-  const [done, setDone] = useState(''); // success message for a staff join request
+  const [done, setDone] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function signIn(mail: string, pw: string) {
-    let { error } = await supabase!.auth.signInWithPassword({ email: mail, password: pw });
+  async function signIn(email: string, pw: string) {
+    let res = await supabase!.auth.signInWithPassword({ email, password: pw });
     // Copy-pasted passwords often carry a space at the start or end: try once without it.
-    if (error && pw !== pw.trim()) ({ error } = await supabase!.auth.signInWithPassword({ email: mail, password: pw.trim() }));
-    return error;
+    if (res.error && pw !== pw.trim()) res = await supabase!.auth.signInWithPassword({ email, password: pw.trim() });
+    return res;
+  }
+  async function goOn(token: string) {
+    router.replace(destination(await fetchMe(token)));
   }
 
   async function submitLogin(e: React.FormEvent) {
@@ -46,16 +54,13 @@ export default function LoginPage() {
     if (!supabase) return;
     setBusy(true);
     setError('');
-    const err = await signIn(email.trim().toLowerCase(), password);
+    const { data, error } = await signIn(f.email.trim().toLowerCase(), f.password);
+    if (data.session) return goOn(data.session.access_token);
     setBusy(false);
-    if (!err) return router.replace('/dashboard');
-    if (err.code === 'invalid_credentials' || /invalid login/i.test(err.message)) {
-      setError('Грешен имейл или парола. Натиснете „Покажи“, за да видите какво сте написали. Нямате акаунт? Вижте „Нов акаунт“.');
-    } else if (err.status === 429) {
-      setError('Твърде много опити. Изчакайте минута и опитайте пак.');
-    } else {
-      setError('Няма връзка със сървъра за вход. Опитайте отново след малко.');
-    }
+    if (error?.code === 'invalid_credentials' || /invalid login/i.test(error?.message ?? '')) {
+      setError('Грешен имейл или парола. Натиснете „Покажи“, за да видите какво сте написали.');
+    } else if (error?.status === 429) setError('Твърде много опити. Изчакайте минута и опитайте пак.');
+    else setError('Няма връзка със сървъра за вход. Опитайте отново след малко.');
   }
 
   async function submitSignup(e: React.FormEvent) {
@@ -63,109 +68,98 @@ export default function LoginPage() {
     if (!supabase) return;
     setBusy(true);
     setError('');
-    const mail = email.trim().toLowerCase();
-    const body = kind === 'owner'
-      ? { kind, email: mail, password, salonName: salonName.trim(), phone: phone.trim() }
-      : { kind, email: mail, password, joinCode: joinCode.trim().toUpperCase() };
+    const email = f.email.trim().toLowerCase();
+    const body =
+      role === 'client' ? { kind: 'client', email, password: f.password, name: f.name.trim(), phone: f.phone.trim() }
+      : role === 'owner' ? { kind: 'owner', email, password: f.password, salonName: f.salonName.trim(), phone: f.phone.trim() }
+      : { kind: 'staff', email, password: f.password, joinCode: f.joinCode.trim().toUpperCase() };
     const res = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok) {
       setBusy(false);
-      return setError(SIGNUP_ERRORS[data.error] ?? 'Нещо се обърка. Опитайте отново.');
+      return setError(ERRORS[data.error] ?? 'Нещо се обърка. Опитайте отново.');
     }
-    if (kind === 'owner') {
-      const err = await signIn(mail, password);
+    if (role === 'barber') {
       setBusy(false);
-      if (!err) return router.replace('/dashboard');
-      return setError('Акаунтът е създаден, но входът не стана. Опитайте от „Вход“.');
+      return setDone(`Заявката до „${data.salonName}“ е изпратена. Когато собственикът я одобри, влезте с имейла и паролата си.`);
     }
+    const { data: s } = await signIn(email, f.password);
+    if (s.session) return goOn(s.session.access_token);
     setBusy(false);
-    setDone(`Заявката до „${data.salonName}“ е изпратена. Когато собственикът я одобри, влезте с имейла и паролата си.`);
+    setError('Акаунтът е създаден, но входът не стана. Опитайте от „Вход“.');
   }
 
-  const passwordField = (autoComplete: string) => (
-    <>
-      <label className="lbl" htmlFor="password" style={{ marginTop: 12 }}>
-        Парола{mode === 'signup' && ' (поне 10 знака)'}
-      </label>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <input id="password" className="field" type={show ? 'text' : 'password'} autoComplete={autoComplete}
-          autoCapitalize="none" autoCorrect="off" spellCheck={false} required minLength={mode === 'signup' ? 10 : undefined}
-          value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button type="button" className="btn secondary" onClick={() => setShow((s) => !s)} aria-pressed={show}>
-          {show ? 'Скрий' : 'Покажи'}
-        </button>
-      </div>
-    </>
-  );
-
+  const r = ROLE[role];
   return (
     <main className="auth-wrap">
+      <div className="wordmark">
+        <Link href="/" style={{ textDecoration: 'none' }}>SalonAgent</Link>
+        <Link href="/" className="hint">Друга роля</Link>
+      </div>
       <div className="auth-card">
-        <div className="seg" role="tablist" aria-label="Вход или нов акаунт">
-          <button role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setError(''); }}>Вход</button>
-          <button role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => { setMode('signup'); setError(''); setDone(''); }}>Нов акаунт</button>
+        <h1><span className="role-no">{r.no}</span>{r.title}</h1>
+        <div className="seg" role="tablist" aria-label="Вход или регистрация">
+          <button role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setError(''); setDone(''); }}>Вход</button>
+          <button role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => { setMode('signup'); setError(''); }}>Регистрация</button>
         </div>
-        {!supabase && <p className="notice warn">Входът не е настроен (липсват NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).</p>}
+        {!supabase && <p className="notice warn">Входът не е настроен.</p>}
 
-        {mode === 'login' ? (
-          <form onSubmit={submitLogin}>
-            <h1>Вход</h1>
-            <p className="hint">Табло на салона — часове, разговори, цени</p>
-            <label className="lbl" htmlFor="email">Имейл</label>
-            <input id="email" className="field" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
-              required value={email} onChange={(e) => setEmail(e.target.value)} />
-            {passwordField('current-password')}
-            {error && <p className="notice danger" role="alert">{error}</p>}
-            <button className="btn" style={{ width: '100%', marginTop: 16 }} disabled={busy || !supabase}>{busy ? 'Влизане…' : 'Вход'}</button>
-            <p className="hint" style={{ marginTop: 12 }}>Забравена парола? Служителите — помолете собственика за нова (Салон → Екип).</p>
-          </form>
-        ) : done ? (
-          <div>
-            <h1>Почти готово</h1>
+        {done ? (
+          <div className="form-stack">
             <p className="notice ok" role="status">{done}</p>
-            <button className="btn" style={{ width: '100%' }} onClick={() => { setMode('login'); setDone(''); }}>Към вход</button>
+            <button className="btn" onClick={() => { setMode('login'); setDone(''); }}>Към вход</button>
           </div>
         ) : (
-          <form onSubmit={submitSignup}>
-            <h1>Нов акаунт</h1>
-            <div className="choice" role="radiogroup" aria-label="Тип акаунт">
-              <label className={kind === 'owner' ? 'on' : ''}>
-                <input type="radio" name="kind" checked={kind === 'owner'} onChange={() => setKind('owner')} />
-                <span><b>Имам салон</b><br /><span className="hint">Създайте нов салон и онлайн рецепция</span></span>
-              </label>
-              <label className={kind === 'staff' ? 'on' : ''}>
-                <input type="radio" name="kind" checked={kind === 'staff'} onChange={() => setKind('staff')} />
-                <span><b>Работя в салон</b><br /><span className="hint">Присъединете се с кода от собственика</span></span>
-              </label>
-            </div>
+          <form onSubmit={mode === 'login' ? submitLogin : submitSignup} className="form-stack">
+            {mode === 'signup' && <p className="hint" style={{ margin: 0 }}>{r.signup}</p>}
 
-            {kind === 'owner' ? (
+            {mode === 'signup' && role === 'client' && (
               <>
-                <label className="lbl" htmlFor="salonName">Име на салона</label>
-                <input id="salonName" className="field" required minLength={2} maxLength={80} value={salonName} onChange={(e) => setSalonName(e.target.value)} />
-                <label className="lbl" htmlFor="phone" style={{ marginTop: 12 }}>Телефон на салона (по желание)</label>
-                <input id="phone" className="field" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-              </>
-            ) : (
-              <>
-                <label className="lbl" htmlFor="joinCode">Код на салона (6 знака, от собственика)</label>
-                <input id="joinCode" className="field mono" required autoCapitalize="characters" spellCheck={false} maxLength={6}
-                  value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} placeholder="напр. K7M2QX" />
+                <div><label className="lbl" htmlFor="name">Име</label><input id="name" className="field" autoComplete="name" required minLength={2} value={f.name} onChange={set('name')} /></div>
+                <div><label className="lbl" htmlFor="phone">Телефон</label><input id="phone" className="field" type="tel" autoComplete="tel" required value={f.phone} onChange={set('phone')} placeholder="0888 123 456" /></div>
               </>
             )}
+            {mode === 'signup' && role === 'owner' && (
+              <>
+                <div><label className="lbl" htmlFor="salonName">Име на салона</label><input id="salonName" className="field" required minLength={2} maxLength={80} value={f.salonName} onChange={set('salonName')} /></div>
+                <div><label className="lbl" htmlFor="phone">Телефон на салона (по желание)</label><input id="phone" className="field" type="tel" value={f.phone} onChange={set('phone')} /></div>
+              </>
+            )}
+            {mode === 'signup' && role === 'barber' && (
+              <div><label className="lbl" htmlFor="joinCode">Код на салона</label><input id="joinCode" className="field mono" required maxLength={6} spellCheck={false} value={f.joinCode} onChange={(e) => setF({ ...f, joinCode: e.target.value.toUpperCase() })} /></div>
+            )}
 
-            <label className="lbl" htmlFor="email" style={{ marginTop: 12 }}>Вашият имейл</label>
-            <input id="email" className="field" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
-              required value={email} onChange={(e) => setEmail(e.target.value)} />
-            {passwordField('new-password')}
+            <div>
+              <label className="lbl" htmlFor="email">Имейл</label>
+              <input id="email" className="field" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={f.email} onChange={set('email')} />
+            </div>
+            <div>
+              <label className="lbl" htmlFor="password">Парола{mode === 'signup' && ' (поне 10 знака)'}</label>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end' }}>
+                <input id="password" className="field" type={show ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  autoCapitalize="none" autoCorrect="off" spellCheck={false} required minLength={mode === 'signup' ? 10 : undefined} value={f.password} onChange={set('password')} />
+                <button type="button" className="btn secondary small" onClick={() => setShow((s) => !s)} aria-pressed={show}>{show ? 'Скрий' : 'Покажи'}</button>
+              </div>
+            </div>
+
             {error && <p className="notice danger" role="alert">{error}</p>}
-            <button className="btn" style={{ width: '100%', marginTop: 16 }} disabled={busy || !supabase}>
-              {busy ? 'Създаване…' : kind === 'owner' ? 'Създай салон' : 'Изпрати заявка'}
+            <button className="btn" disabled={busy || !supabase}>
+              {busy ? 'Моля, изчакайте…' : mode === 'login' ? 'Вход' : role === 'owner' ? 'Създай салон' : role === 'barber' ? 'Изпрати заявка' : 'Регистрация'}
             </button>
+            {mode === 'login' && role === 'barber' && (
+              <p className="hint" style={{ margin: 0 }}>Забравена парола? Собственикът на салона може да ви даде нова.</p>
+            )}
           </form>
         )}
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <Login />
+    </Suspense>
   );
 }

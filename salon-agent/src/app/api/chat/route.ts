@@ -2,6 +2,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { handleChat } from '@/lib/agent';
+import { verifyToken } from '@/lib/auth';
+import { clientSalonSlug, findClient } from '@/lib/me';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,7 +22,16 @@ export async function POST(req: Request) {
   }
   const { session_id, message, salon } = parsed.data;
   try {
-    const out = await handleChat({ salonSlug: salon, channel: 'web', externalId: session_id, text: message });
+    // A logged-in client: their own conversation (on any device), their salon, and the agent
+    // already knows their name and phone. Anyone else chats anonymously, as before.
+    const user = req.headers.get('authorization') ? await verifyToken(req) : null;
+    const client = user ? await findClient(user.email) : null;
+    const out = client
+      ? await handleChat({
+          salonSlug: clientSalonSlug(), channel: 'web', externalId: `client-${client.auth_user_id}`, text: message,
+          customer: { name: client.name, phone: client.phone },
+        })
+      : await handleChat({ salonSlug: salon, channel: 'web', externalId: session_id, text: message });
     return NextResponse.json({ reply: out.reply, conversation_id: out.conversationId, handoff: out.handoff });
   } catch (e) {
     if (e instanceof Error && e.message === 'salon_not_found') {
