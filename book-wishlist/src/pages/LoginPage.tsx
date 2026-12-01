@@ -36,6 +36,7 @@ export function LoginPage() {
               <MailCheck className="h-7 w-7 text-ok" aria-hidden />
               <h2 className="mt-3 font-serif text-xl font-semibold">{t('checkInbox')}</h2>
               <p className="mt-2 text-sm text-muted">{t('linkSent', { email: email.trim() })}</p>
+              <p className="mt-2 text-xs text-muted">{t('linkHint')}</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <button
                   type="button"

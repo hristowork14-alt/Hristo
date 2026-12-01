@@ -24,7 +24,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const supabase = requireSupabase();
     supabase.auth.getSession().then(({ data }) => setState((s) => ({ ...s, session: data.session, loading: false })));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setState((s) => ({ ...s, session, loading: false })));
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // After arriving from a sign-in link, remove the tokens from the address bar.
+      if (event === 'SIGNED_IN' && window.location.hash.includes('access_token')) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      setState((s) => ({ ...s, session, loading: false }));
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
