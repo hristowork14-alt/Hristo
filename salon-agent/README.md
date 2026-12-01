@@ -51,7 +51,7 @@ Design choices worth knowing:
 
 | | |
 | --- | --- |
-| Demo salon site (big „Запази час онлайн“ button → full-screen chat) | https://salonagent-hristo.netlify.app |
+| Start screen: 01 Клиент · 02 Собственик · 03 Бръснар (each with Вход / Регистрация) | https://salonagent-hristo.netlify.app |
 | A salon's full-screen chat | https://salonagent-hristo.netlify.app/chat?salon=demo-barber (each salon's link and website code are in its dashboard, under Часове → „Как клиентите стигат до чата“) |
 | Owner dashboard | https://salonagent-hristo.netlify.app/dashboard |
 | Health check | https://salonagent-hristo.netlify.app/api/health |
@@ -60,6 +60,12 @@ How it's wired:
 
 - **Hosting:** Netlify site `salonagent-hristo` (team "Hristo's team"), deployed from the `salon-agent/` folder. Production is public; preview deploys need a Netlify team login.
 - **Database:** Supabase project `salon-agent` (ref `ayrxbtpfbhbefhtzijse`, Frankfurt). Migrations 001–003 are applied and the demo salon is seeded. The app connects as the least-privilege role `salonagent_app` through the transaction pooler (`aws-1-eu-central-1.pooler.supabase.com:6543`); that role can only read and write the app's tables. RLS is on everywhere, so Supabase's public API exposes nothing.
+- **Three roles from the start screen:**
+  - **Клиент** registers with name, phone, email and password, then sees only **„Запази час“**. The chat knows the client, so the agent never asks for a name or phone, and the conversation follows the client across devices. Clients book with the salon set in `CLIENT_SALON_SLUG` (Netlify: `adonis-barbershop-0emr`). Until that salon has services and barbers, clients see "… все още подготвя онлайн записването".
+  - **Собственик** opens on the **Услуги** table.
+  - **Бръснар** joins a salon with its code.
+  - The widget on a salon's own website stays anonymous: name and phone are asked in the chat.
+- **Design:** Swiss. White, one sans family (Helvetica Neue / Arial), a single Swiss Red accent `#E4002B`, 1px rules, square corners, numbered index rows and large tabular numerals. All tokens are in `src/app/globals.css`.
 - **Accounts:** Supabase Auth users. `salon_members` decides who may open which salon's dashboard, with role `owner` or `staff` and status `active` or `pending`. Under **Вход → Нов акаунт** there are two options:
   - **Имам салон** creates a login *and* a new, empty salon, then logs the user in. A setup checklist on **Часове** walks them through services, barbers (**Салон → Майстори**) and hours, and shows that salon's own chat link and website snippet.
   - **Работя в салон** creates a login plus a *pending* request to join, using the salon's 6-character code. The code is shown, copyable and replaceable under **Салон → Екип**. The owner taps **Одобри** or **Откажи**; until then the person sees "Чакате одобрение".
