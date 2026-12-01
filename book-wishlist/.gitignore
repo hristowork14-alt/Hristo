@@ -1,0 +1,12 @@
+node_modules
+dist
+.netlify
+coverage
+*.log
+.DS_Store
+dev-dist
+
+# Secrets
+.env
+.env.local
+.env.*.local

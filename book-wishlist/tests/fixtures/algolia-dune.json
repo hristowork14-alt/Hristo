@@ -1,0 +1,367 @@
+{
+ "hits": [
+  {
+   "url": "https://www.ozone.bg/product/dyun-tom-1-dyun-mesiyata-na-dyun-tvrada-koritsa/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/k/o/dba241aaaf9e93212bab6a8ae2c227d6/dyun---tom-1--dyun-mesiyata-na-dyun-tvarda-koritsa-20.jpg",
+   "oz_books_author": "Франк Хърбърт",
+   "price": {
+    "EUR": {
+     "default": 17.25,
+     "default_formated": "17,25 €",
+     "special_from_date": 1464048000,
+     "special_to_date": false,
+     "default_original_formated": "23,00 €"
+    }
+   },
+   "oz_out_of_stock": 0,
+   "objectID": "80144",
+   "name": "Дюн - том 1: Дюн. Месията на Дюн (твърда корица)"
+  },
+  {
+   "oz_books_author": "Франк Хърбърт",
+   "price": {
+    "EUR": {
+     "default": 17.25,
+     "default_formated": "17,25 €",
+     "special_from_date": 1464048000,
+     "special_to_date": false,
+     "default_original_formated": "23,00 €"
+    }
+   },
+   "oz_out_of_stock": 0,
+   "objectID": "29909",
+   "name": "Дюн - том 2: Децата на Дюн. Бог-император на Дюн (твърда корица)",
+   "url": "https://www.ozone.bg/product/decata-na-djun-bog-imperator-na-djun-tv-rdi-korici/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/k/o/3393e7869d8d50e12d404b3fa80b86a2/dyun---tom-2--detsata-na-dyun-bog-imperator-na-dyun-tvarda-koritsa-20.jpg"
+  },
+  {
+   "oz_out_of_stock": 0,
+   "objectID": "29363",
+   "name": "Дюн - том 3: Еретиците на Дюн. Дюн: Домът на ордена (твърда корица)",
+   "url": "https://www.ozone.bg/product/ereticite-na-djun-djun-dom-t-na-ordena-tv-rdi-korici/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/k/o/e790bcbadd39227c8c6b9306314de6c1/dyun---tom-3--eretitsite-na-dyun-dyun--domat-na-ordena-tvarda-koritsa-20.jpg",
+   "oz_books_author": "Франк Хърбърт",
+   "price": {
+    "EUR": {
+     "default": 17.25,
+     "default_formated": "17,25 €",
+     "special_from_date": 1464048000,
+     "special_to_date": false,
+     "default_original_formated": "23,00 €"
+    }
+   }
+  },
+  {
+   "oz_out_of_stock": 0,
+   "objectID": "1001809",
+   "name": "Дюн: Династията Харконен",
+   "url": "https://www.ozone.bg/product/dyun-dinastiyata-harkonen/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/d/y/ecb186c019b1707b25a4c54d3c78d0e0/dyun--dinastiyata-harkonen-20.jpg",
+   "oz_books_author": [
+    "Брайън Хърбърт",
+    "Кевин Дж. Андерсън"
+   ],
+   "price": {
+    "EUR": {
+     "default": 13.2,
+     "default_formated": "13,20 €",
+     "special_from_date": 1778803200,
+     "special_to_date": false,
+     "default_original_formated": "22,00 €"
+    }
+   }
+  },
+  {
+   "objectID": "1056890",
+   "name": "Дюн: Династията Корино",
+   "url": "https://www.ozone.bg/product/dyun-dinastiyata-korino/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/d/y/07925efbad2fca7921483310a1f2ad71/dyun--dinastiyata-korino-20.jpg",
+   "oz_books_author": [
+    "Брайън Хърбърт",
+    "Кевин Дж. Андерсън"
+   ],
+   "price": {
+    "EUR": {
+     "default": 24,
+     "default_formated": "24,00 €",
+     "special_from_date": 1791849600,
+     "special_to_date": false
+    }
+   },
+   "oz_out_of_stock": 0
+  },
+  {
+   "oz_books_author": [
+    "Брайън Хърбърт",
+    "Кевин Дж. Андерсън"
+   ],
+   "price": {
+    "EUR": {
+     "default": 20,
+     "default_formated": "20,00 €",
+     "special_from_date": 1761004800,
+     "special_to_date": false
+    }
+   },
+   "oz_out_of_stock": 1,
+   "objectID": "931028",
+   "name": "Дюн: Династията Атреиди",
+   "url": "https://www.ozone.bg/product/dyun-dinastiyata-atreidi/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/d/y/8ad249b3254fe8524e9f960ba8c71d52/dyun--dinastiyata-atreidi-20.jpg"
+  }
+ ],
+ "nbHits": 10,
+ "hitsPerPage": 6,
+ "page": 0,
+ "nbPages": 2,
+ "processingTimeMS": 12,
+ "processingTimingsMS": {
+  "engineSearch": {
+   "total": 9,
+   "getIdx": {
+    "load": {
+     "gens": 1,
+     "total": 2
+    },
+    "total": 2
+   },
+   "_request": {
+    "roundTrip": 1
+   }
+  },
+  "makeLegacyExtensionRequest": {
+   "total": 0
+  },
+  "getAIConfig": {
+   "total": 0
+  },
+  "total": 12,
+  "isLegacyExtensionEnabled": {
+   "total": 0
+  },
+  "normalizeText": {
+   "total": 0
+  },
+  "getBrowseFilters": {
+   "total": 0
+  },
+  "runLegacyExtension": {
+   "total": 0
+  },
+  "makeDRRRule": {
+   "total": 0
+  },
+  "drrPromotedObjectIDs": {
+   "total": 0
+  },
+  "makeLegacyExtensionAggregateResponse": {
+   "total": 0
+  }
+ },
+ "exhaustiveNbHits": true,
+ "exhaustiveTypo": true,
+ "query": "дюн",
+ "params": "query=%D0%B4%D1%8E%D0%BD&hitsPerPage=6&facetFilters=%5B%22categories.level0%3A%D0%9A%D0%BD%D0%B8%D0%B3%D0%B8+%D0%B8+%D1%83%D1%87%D0%B5%D0%B1%D0%BD%D0%B8%D1%86%D0%B8%22%2C+%22categories.level1%3A-%D0%9A%D0%BD%D0%B8%D0%B3%D0%B8+%D0%B8+%D1%83%D1%87%D0%B5%D0%B1%D0%BD%D0%B8%D1%86%D0%B8+%2F%2F%2F+%D0%90%D0%BA%D1%81%D0%B5%D1%81%D0%BE%D0%B0%D1%80%D0%B8+%D0%B7%D0%B0+%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8%22%5D&attributesToRetrieve=%5B%22name%22%2C%22url%22%2C%22image_url%22%2C%22oz_books_author%22%2C%22price%22%2C%22oz_out_of_stock%22%5D&attributesToHighlight=%5B%5D&filters&numericFilters=visibility_search%3D1",
+ "renderingContent": {
+  "facetOrdering": {
+   "facets": {
+    "order": [
+     "categories",
+     "oz_common_kind",
+     "oz_common_stockstatus",
+     "oz_common_shops",
+     "oz_common_promo",
+     "price",
+     "oz_deals_type",
+     "oz_common_brand",
+     "oz_common_series",
+     "oz_common_theme",
+     "oz_books_author",
+     "oz_books_publisher",
+     "oz_games_platform",
+     "oz_common_interest",
+     "oz_common_accent",
+     "oz_gameperipherials_comp",
+     "oz_gameperipherials_micecon",
+     "oz_common_characteristic",
+     "oz_common_age",
+     "oz_parts_constructors",
+     "oz_puzzle_artthemes",
+     "oz_board_players",
+     "oz_board_length",
+     "oz_board_rules",
+     "oz_common_language",
+     "oz_music_artist",
+     "oz_common_edition",
+     "oz_books_genres",
+     "oz_games_genres",
+     "oz_movies_genre",
+     "oz_movies_childrentype",
+     "oz_slide_electronics_ssd",
+     "oz_electronics_cpu_brand",
+     "oz_electronics_gpu_brand",
+     "oz_electronics_screen_tech",
+     "oz_electronics_screen_size",
+     "oz_camera_display_incm",
+     "oz_camera_resolution",
+     "oz_electronics_resolution",
+     "oz_peripherials_interface",
+     "oz_mobile_model",
+     "oz_mobileacc_compatibility",
+     "oz_pharma_problems",
+     "oz_cosmetics_skintype",
+     "oz_cosmetics_hairtype",
+     "oz_common_package"
+    ]
+   },
+   "values": {
+    "categories": {
+     "sortRemainingBy": "count"
+    },
+    "oz_board_length": {
+     "sortRemainingBy": "count"
+    },
+    "oz_board_players": {
+     "sortRemainingBy": "count"
+    },
+    "oz_board_rules": {
+     "sortRemainingBy": "count"
+    },
+    "oz_books_author": {
+     "sortRemainingBy": "alpha"
+    },
+    "oz_books_genres": {
+     "sortRemainingBy": "count"
+    },
+    "oz_books_publisher": {
+     "sortRemainingBy": "count"
+    },
+    "oz_camera_display_incm": {
+     "sortRemainingBy": "count"
+    },
+    "oz_camera_resolution": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_accent": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_age": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_brand": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_characteristic": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_edition": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_interest": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_kind": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_language": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_package": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_promo": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_series": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_shops": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_stockstatus": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_theme": {
+     "sortRemainingBy": "count"
+    },
+    "oz_cosmetics_hairtype": {
+     "sortRemainingBy": "count"
+    },
+    "oz_cosmetics_skintype": {
+     "sortRemainingBy": "count"
+    },
+    "oz_deals_type": {
+     "sortRemainingBy": "count"
+    },
+    "oz_electronics_cpu_brand": {
+     "sortRemainingBy": "count"
+    },
+    "oz_electronics_gpu_brand": {
+     "sortRemainingBy": "count"
+    },
+    "oz_electronics_resolution": {
+     "sortRemainingBy": "count"
+    },
+    "oz_electronics_screen_size": {
+     "sortRemainingBy": "count"
+    },
+    "oz_electronics_screen_tech": {
+     "sortRemainingBy": "count"
+    },
+    "oz_gameperipherials_comp": {
+     "sortRemainingBy": "count"
+    },
+    "oz_gameperipherials_micecon": {
+     "sortRemainingBy": "count"
+    },
+    "oz_games_genres": {
+     "sortRemainingBy": "count"
+    },
+    "oz_games_platform": {
+     "sortRemainingBy": "count"
+    },
+    "oz_mobile_model": {
+     "sortRemainingBy": "count"
+    },
+    "oz_mobileacc_compatibility": {
+     "sortRemainingBy": "count"
+    },
+    "oz_movies_childrentype": {
+     "sortRemainingBy": "count"
+    },
+    "oz_movies_genre": {
+     "sortRemainingBy": "count"
+    },
+    "oz_music_artist": {
+     "sortRemainingBy": "count"
+    },
+    "oz_parts_constructors": {
+     "sortRemainingBy": "count"
+    },
+    "oz_peripherials_interface": {
+     "sortRemainingBy": "count"
+    },
+    "oz_pharma_problems": {
+     "sortRemainingBy": "count"
+    },
+    "oz_puzzle_artthemes": {
+     "sortRemainingBy": "count"
+    },
+    "oz_slide_electronics_ssd": {
+     "sortRemainingBy": "count"
+    },
+    "price": {
+     "sortRemainingBy": "count"
+    }
+   }
+  }
+ },
+ "exhaustive": {
+  "nbHits": true,
+  "typo": true
+ },
+ "aiReRanking": {
+  "reRankingActivated": true,
+  "persoImpactInsideActivationWindow": false
+ }
+}
