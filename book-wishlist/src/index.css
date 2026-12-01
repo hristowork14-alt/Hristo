@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/literata';
+@import '@fontsource-variable/onest';
+
+/* Paper, ink and an oxblood bookbinding accent. Colors are tokens so dark mode is one swap. */
+:root {
+  --paper: #f6f1e7;
+  --card: #fffcf6;
+  --ink: #2a211b;
+  --muted: #6f6258;
+  --line: #e3d9c8;
+  --accent: #7a2e1f;
+  --accent-ink: #fffcf6;
+  --accent-soft: #f1e2d6;
+  --ok: #2f6b45;
+  --ok-soft: #e1eee4;
+  --warn-soft: #fbecd0;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #171310;
+    --card: #221c18;
+    --ink: #efe6da;
+    --muted: #a89a8c;
+    --line: #3a302a;
+    --accent: #e09a7c;
+    --accent-ink: #1d1410;
+    --accent-soft: #3a2620;
+    --ok: #8fcfa4;
+    --ok-soft: #1f3327;
+    --warn-soft: #3b2f1a;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn-soft: var(--warn-soft);
+  --font-sans: 'Onest Variable', system-ui, sans-serif;
+  --font-serif: 'Literata Variable', Georgia, serif;
+}
+
+html,
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

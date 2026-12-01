@@ -1,0 +1,380 @@
+{
+ "hits": [
+  {
+   "oz_out_of_stock": 0,
+   "objectID": "1039060",
+   "name": "Хари Потър: Официалната коледна готварска книга",
+   "url": "https://www.ozone.bg/product/hari-potar-ofitsialnata-koledna-gotvarska-kniga/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/h/a/0ea6fadc0c2129f3d13876d73dc66b55/hari-potar--ofitsialnata-koledna-gotvarska-kniga-20.jpg",
+   "oz_books_author": "Елена П. Крейг",
+   "price": {
+    "EUR": {
+     "default": 17.59,
+     "default_formated": "17,59 €",
+     "special_from_date": 1787875200,
+     "special_to_date": false,
+     "default_original_formated": "21,99 €"
+    }
+   }
+  },
+  {
+   "name": "Хари Потър - книга за оцветяване",
+   "url": "https://www.ozone.bg/product/hari-potar-kniga-za-otsvetyavane/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/h/a/2eb64bd3156dfa03a4f4d9fad11ba657/hari-potar---kniga-za-otsvetyavane-20.jpg",
+   "price": {
+    "EUR": {
+     "default": 7.2,
+     "default_formated": "7,20 €",
+     "special_from_date": 1511654400,
+     "special_to_date": false,
+     "default_original_formated": "9,00 €"
+    }
+   },
+   "oz_out_of_stock": 0,
+   "objectID": "76610"
+  },
+  {
+   "price": {
+    "EUR": {
+     "default": 30.17,
+     "default_formated": "30,17 €",
+     "special_from_date": 1696550400,
+     "special_to_date": false
+    }
+   },
+   "oz_out_of_stock": 0,
+   "objectID": "717742",
+   "name": "Хари Потър: Магьоснически алманах",
+   "url": "https://www.ozone.bg/product/hari-potar-magyosnicheski-almanah/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/h/a/e96b4219c02e6b4b47b65c507190235c/hari-potar--magyosnicheski-almanah-20.jpg",
+   "oz_books_author": "Дж. К. Роулинг"
+  },
+  {
+   "price": {
+    "EUR": {
+     "default": 12.73,
+     "default_formated": "12,73 €",
+     "special_from_date": 1621296000,
+     "special_to_date": false
+    }
+   },
+   "oz_out_of_stock": 0,
+   "objectID": "438388",
+   "name": "Хари Потър и Стаята на тайните (художник Мери ГранПре)",
+   "url": "https://www.ozone.bg/product/hari-potar-i-stayata-na-taynite-hudozhnik-meri-granpre/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/h/a/d89cd8add05552051f68f185ef29c1ee/hari-potar-i-stayata-na-taynite-hudozhnik-meri-granpre-20.jpg",
+   "oz_books_author": "Дж. К. Роулинг"
+  },
+  {
+   "objectID": "438387",
+   "name": "Хари Потър и Философският камък (художник Мери ГранПре)",
+   "url": "https://www.ozone.bg/product/hari-potar-i-filosofskiyat-kamak-hudozhnik-meri-granpre/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/h/a/d3298c09fe66e14e41fc8fe3174c43f5/hari-potar-i-filosofskiyat-kamak-hudozhnik-meri-granpre-20.jpg",
+   "oz_books_author": "Дж. К. Роулинг",
+   "price": {
+    "EUR": {
+     "default": 12.73,
+     "default_formated": "12,73 €",
+     "special_from_date": 1621296000,
+     "special_to_date": false
+    }
+   },
+   "oz_out_of_stock": 0
+  },
+  {
+   "name": "Хари Потър (Колекция с цветни порезки в кутия)",
+   "url": "https://www.ozone.bg/product/hari-potar-kolektsiya-s-tsvetni-porezki-v-kutiya/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/h/a/46c471613da8b2f008b35e7366412fc3/hari-potar-kolektsiya-s-tsvetni-porezki-v-kutiya-20.jpg",
+   "oz_books_author": "Дж. К. Роулинг",
+   "price": {
+    "EUR": {
+     "default": 99.34,
+     "default_formated": "99,34 €",
+     "special_from_date": false,
+     "special_to_date": false
+    }
+   },
+   "oz_out_of_stock": 0,
+   "objectID": "938756"
+  }
+ ],
+ "nbHits": 39,
+ "hitsPerPage": 6,
+ "page": 0,
+ "nbPages": 7,
+ "processingTimeMS": 19,
+ "processingTimingsMS": {
+  "runLegacyExtension": {
+   "total": 2
+  },
+  "drrPromotedObjectIDs": {
+   "total": 0
+  },
+  "makeLegacyExtensionRequest": {
+   "total": 0
+  },
+  "getAIConfig": {
+   "total": 0
+  },
+  "getBrowseFilters": {
+   "total": 0
+  },
+  "makeDRRRule": {
+   "total": 0
+  },
+  "makeLegacyExtensionAggregateResponse": {
+   "total": 0
+  },
+  "engineSearch": {
+   "fetch": {
+    "total": 2,
+    "query": 1
+   },
+   "total": 15,
+   "extractDocsToPromoteDetails": {
+    "pinRetrieval": {
+     "filterSetup": 4,
+     "search": {
+      "total": 1
+     },
+     "total": 5
+    },
+    "total": 5
+   },
+   "getIdx": {
+    "load": {
+     "gens": 1,
+     "total": 1
+    },
+    "total": 2
+   },
+   "_request": {
+    "roundTrip": 9
+   }
+  },
+  "total": 19,
+  "isLegacyExtensionEnabled": {
+   "total": 0
+  },
+  "normalizeText": {
+   "total": 0
+  }
+ },
+ "exhaustiveNbHits": true,
+ "exhaustiveTypo": true,
+ "query": "harry potter",
+ "params": "query=harry+potter&hitsPerPage=6&facetFilters=%5B%22categories.level0%3A%D0%9A%D0%BD%D0%B8%D0%B3%D0%B8+%D0%B8+%D1%83%D1%87%D0%B5%D0%B1%D0%BD%D0%B8%D1%86%D0%B8%22%2C+%22categories.level1%3A-%D0%9A%D0%BD%D0%B8%D0%B3%D0%B8+%D0%B8+%D1%83%D1%87%D0%B5%D0%B1%D0%BD%D0%B8%D1%86%D0%B8+%2F%2F%2F+%D0%90%D0%BA%D1%81%D0%B5%D1%81%D0%BE%D0%B0%D1%80%D0%B8+%D0%B7%D0%B0+%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8%22%5D&attributesToRetrieve=%5B%22name%22%2C%22url%22%2C%22image_url%22%2C%22oz_books_author%22%2C%22price%22%2C%22oz_out_of_stock%22%5D&attributesToHighlight=%5B%5D&facets=%5B%22categories.level1%22%5D&filters&numericFilters=visibility_search%3D1",
+ "facets": {
+  "categories.level1": {
+   "Книги и учебници /// Книги": 30,
+   "Книги и учебници /// Детска литература": 25,
+   "Идеи за подаръци /// Подаръци за деца": 3,
+   "Идеи за подаръци /// Подаръци по интерес и хоби": 2,
+   "Идеи за подаръци /// Коледни подаръци": 1
+  }
+ },
+ "renderingContent": {
+  "facetOrdering": {
+   "facets": {
+    "order": [
+     "categories",
+     "oz_common_kind",
+     "oz_common_stockstatus",
+     "oz_common_shops",
+     "oz_common_promo",
+     "price",
+     "oz_deals_type",
+     "oz_common_brand",
+     "oz_common_series",
+     "oz_common_theme",
+     "oz_books_author",
+     "oz_books_publisher",
+     "oz_games_platform",
+     "oz_common_interest",
+     "oz_common_accent",
+     "oz_gameperipherials_comp",
+     "oz_gameperipherials_micecon",
+     "oz_common_characteristic",
+     "oz_common_age",
+     "oz_parts_constructors",
+     "oz_puzzle_artthemes",
+     "oz_board_players",
+     "oz_board_length",
+     "oz_board_rules",
+     "oz_common_language",
+     "oz_music_artist",
+     "oz_common_edition",
+     "oz_books_genres",
+     "oz_games_genres",
+     "oz_movies_genre",
+     "oz_movies_childrentype",
+     "oz_slide_electronics_ssd",
+     "oz_electronics_cpu_brand",
+     "oz_electronics_gpu_brand",
+     "oz_electronics_screen_tech",
+     "oz_electronics_screen_size",
+     "oz_camera_display_incm",
+     "oz_camera_resolution",
+     "oz_electronics_resolution",
+     "oz_peripherials_interface",
+     "oz_mobile_model",
+     "oz_mobileacc_compatibility",
+     "oz_pharma_problems",
+     "oz_cosmetics_skintype",
+     "oz_cosmetics_hairtype",
+     "oz_common_package"
+    ]
+   },
+   "values": {
+    "categories": {
+     "sortRemainingBy": "count"
+    },
+    "oz_board_length": {
+     "sortRemainingBy": "count"
+    },
+    "oz_board_players": {
+     "sortRemainingBy": "count"
+    },
+    "oz_board_rules": {
+     "sortRemainingBy": "count"
+    },
+    "oz_books_author": {
+     "sortRemainingBy": "alpha"
+    },
+    "oz_books_genres": {
+     "sortRemainingBy": "count"
+    },
+    "oz_books_publisher": {
+     "sortRemainingBy": "count"
+    },
+    "oz_camera_display_incm": {
+     "sortRemainingBy": "count"
+    },
+    "oz_camera_resolution": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_accent": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_age": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_brand": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_characteristic": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_edition": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_interest": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_kind": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_language": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_package": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_promo": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_series": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_shops": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_stockstatus": {
+     "sortRemainingBy": "count"
+    },
+    "oz_common_theme": {
+     "sortRemainingBy": "count"
+    },
+    "oz_cosmetics_hairtype": {
+     "sortRemainingBy": "count"
+    },
+    "oz_cosmetics_skintype": {
+     "sortRemainingBy": "count"
+    },
+    "oz_deals_type": {
+     "sortRemainingBy": "count"
+    },
+    "oz_electronics_cpu_brand": {
+     "sortRemainingBy": "count"
+    },
+    "oz_electronics_gpu_brand": {
+     "sortRemainingBy": "count"
+    },
+    "oz_electronics_resolution": {
+     "sortRemainingBy": "count"
+    },
+    "oz_electronics_screen_size": {
+     "sortRemainingBy": "count"
+    },
+    "oz_electronics_screen_tech": {
+     "sortRemainingBy": "count"
+    },
+    "oz_gameperipherials_comp": {
+     "sortRemainingBy": "count"
+    },
+    "oz_gameperipherials_micecon": {
+     "sortRemainingBy": "count"
+    },
+    "oz_games_genres": {
+     "sortRemainingBy": "count"
+    },
+    "oz_games_platform": {
+     "sortRemainingBy": "count"
+    },
+    "oz_mobile_model": {
+     "sortRemainingBy": "count"
+    },
+    "oz_mobileacc_compatibility": {
+     "sortRemainingBy": "count"
+    },
+    "oz_movies_childrentype": {
+     "sortRemainingBy": "count"
+    },
+    "oz_movies_genre": {
+     "sortRemainingBy": "count"
+    },
+    "oz_music_artist": {
+     "sortRemainingBy": "count"
+    },
+    "oz_parts_constructors": {
+     "sortRemainingBy": "count"
+    },
+    "oz_peripherials_interface": {
+     "sortRemainingBy": "count"
+    },
+    "oz_pharma_problems": {
+     "sortRemainingBy": "count"
+    },
+    "oz_puzzle_artthemes": {
+     "sortRemainingBy": "count"
+    },
+    "oz_slide_electronics_ssd": {
+     "sortRemainingBy": "count"
+    },
+    "price": {
+     "sortRemainingBy": "count"
+    }
+   }
+  }
+ },
+ "exhaustive": {
+  "facetsCount": true,
+  "nbHits": true,
+  "typo": true
+ },
+ "exhaustiveFacetsCount": true,
+ "aiReRanking": {
+  "reRankingActivated": true,
+  "persoImpactInsideActivationWindow": false
+ }
+}
