@@ -256,3 +256,7 @@ label.lbl { display: block; font-size: 13px; font-weight: 700; color: var(--ink)
 .field-error { color: var(--red); font-size: 14px; font-weight: 700; margin: 6px 0 0; }
 .phone-row { display: grid; grid-template-columns: minmax(0, 11rem) 1fr; gap: 12px; }
 .phone-country { padding-right: 4px; }
+
+/* Netlify's free-plan badge is fixed in the bottom-right corner of every page (including the
+   chat iframe) and covered the send button on phones. Keep the message bar above it. */
+.chat .chat-form { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
