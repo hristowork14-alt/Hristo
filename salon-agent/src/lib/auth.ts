@@ -36,6 +36,12 @@ export function setVerifier(v: Verifier | null) {
 
 export type Role = 'owner' | 'staff';
 
+/** The Supabase user behind "Authorization: Bearer <token>", or null. */
+export async function verifyToken(req: Request): Promise<AuthUser | null> {
+  const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
+  return token ? verifier(token) : null;
+}
+
 /**
  * Returns the logged-in user, their salon and their role, or an error response to return
  * as-is. Access comes from salon_members (or, for older data, salons.owner_email).
@@ -45,18 +51,24 @@ export async function requireMember(
   req: Request,
   opts: { ownerOnly?: boolean } = {},
 ): Promise<{ user: AuthUser; salon: Salon; role: Role } | NextResponse> {
-  const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
-  const user = token ? await verifier(token) : null;
+  const user = await verifyToken(req);
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const [row] = await getSql()<(Salon & { member_role: Role })[]>`
     select s.*, x.role as member_role from (
-      select m.salon_id, m.role from salon_members m where lower(m.email) = lower(${user.email})
+      select m.salon_id, m.role from salon_members m where lower(m.email) = lower(${user.email}) and m.status = 'active'
       union all
       select s2.id, 'owner' from salons s2 where lower(s2.owner_email) = lower(${user.email})
     ) x join salons s on s.id = x.salon_id
     order by (x.role = 'owner') desc, s.created_at
     limit 1`;
-  if (!row) return NextResponse.json({ error: 'no_salon_for_this_account', email: user.email }, { status: 403 });
+  if (!row) {
+    // A join request that the owner hasn't approved yet?
+    const [pending] = await getSql()`
+      select s.name from salon_members m join salons s on s.id = m.salon_id
+      where lower(m.email) = lower(${user.email}) and m.status = 'pending' order by m.created_at desc limit 1`;
+    if (pending) return NextResponse.json({ error: 'pending_approval', salon: pending.name }, { status: 403 });
+    return NextResponse.json({ error: 'no_salon_for_this_account', email: user.email }, { status: 403 });
+  }
   const { member_role: role, ...salon } = row;
   if (opts.ownerOnly && role !== 'owner') return NextResponse.json({ error: 'owner_only' }, { status: 403 });
   return { user, salon: salon as Salon, role };

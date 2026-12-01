@@ -15,6 +15,7 @@ export interface Salon {
   max_days_ahead: number;
   extra_info: string | null;
   owner_email?: string | null;
+  join_code?: string | null;
 }
 
 export interface Service {

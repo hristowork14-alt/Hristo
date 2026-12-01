@@ -26,6 +26,9 @@ export default function Dashboard() {
   const [token, setToken] = useState<string | null>(null);
   const [salonName, setSalonName] = useState('');
   const [problem, setProblem] = useState('');
+  // Logged in, but not (yet) allowed into a salon.
+  const [blocked, setBlocked] = useState<{ kind: 'pending'; salon: string } | { kind: 'nosalon' } | null>(null);
+  const [reload, setReload] = useState(0);
   const [tab, setTab] = useState<TabId>('today');
   // Unknown until the server answers: no tabs are shown before that.
   const [role, setRole] = useState<'owner' | 'staff' | null>(null);
@@ -52,8 +55,13 @@ export default function Dashboard() {
         setSalonName(d.salon.name);
         setRole(d.me.role);
       })
-      .catch((e) => setProblem(e.status === 403 ? 'Този акаунт няма достъп до салон. Помолете собственика да ви добави от Салон → Екип.' : 'Не успяхме да заредим таблото.'));
-  }, [token]);
+      .catch((e) => {
+        const err = e.data?.error;
+        if (err === 'pending_approval') setBlocked({ kind: 'pending', salon: e.data.salon });
+        else if (err === 'no_salon_for_this_account') setBlocked({ kind: 'nosalon' });
+        else setProblem('Не успяхме да заредим таблото. Опитайте да презаредите страницата.');
+      });
+  }, [token, reload]);
 
   async function logout() {
     await supabaseBrowser()?.auth.signOut();
@@ -79,9 +87,11 @@ export default function Dashboard() {
       </nav>
       </div>
       <main className="dash-main">
-        {problem ? <p className="notice danger">{problem}</p> : !role ? <p className="hint">Зареждане…</p> : (
+        {problem ? <p className="notice danger">{problem}</p> : blocked ? (
+          <NoAccess token={token} blocked={blocked} onRetry={() => { setBlocked(null); setReload((n) => n + 1); }} />
+        ) : !role ? <p className="hint">Зареждане…</p> : (
           <>
-            {tab === 'today' && <Today token={token} />}
+            {tab === 'today' && <Today token={token} onGoTo={setTab} />}
             {tab === 'chats' && <Conversations token={token} />}
             {tab === 'services' && role === 'owner' && <Services token={token} />}
             {tab === 'settings' && role === 'owner' && <Settings token={token} onSaved={setSalonName} />}
@@ -89,6 +99,51 @@ export default function Dashboard() {
           </>
         )}
       </main>
+    </div>
+  );
+}
+
+/** Shown to a logged-in user who is waiting for approval, or who belongs to no salon yet. */
+function NoAccess({ token, blocked, onRetry }: {
+  token: string;
+  blocked: { kind: 'pending'; salon: string } | { kind: 'nosalon' };
+  onRetry: () => void;
+}) {
+  const [code, setCode] = useState('');
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
+
+  async function join(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      const d = await ownerApi<{ salonName: string }>(token, 'join', { method: 'POST', body: { joinCode: code.trim().toUpperCase() } });
+      setMsg({ kind: 'ok', text: `Заявката до „${d.salonName}“ е изпратена.` });
+      onRetry();
+    } catch {
+      setMsg({ kind: 'danger', text: 'Няма салон с този код. Проверете го при собственика.' });
+    }
+  }
+
+  if (blocked.kind === 'pending') {
+    return (
+      <div className="card form-stack">
+        <h2 style={{ margin: 0, fontSize: 20 }}>Чакате одобрение</h2>
+        <p style={{ margin: 0 }}>Заявката ви до <b>{blocked.salon}</b> е изпратена. Щом собственикът я одобри (Салон → Екип), ще виждате часовете и разговорите.</p>
+        <button className="btn" onClick={onRetry}>Провери отново</button>
+      </div>
+    );
+  }
+  return (
+    <div className="card form-stack">
+      <h2 style={{ margin: 0, fontSize: 20 }}>Още нямате салон</h2>
+      <form onSubmit={join} className="form-stack">
+        <label className="lbl" htmlFor="code" style={{ margin: 0 }}>Работите в салон? Въведете кода от собственика:</label>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input id="code" className="field mono" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="K7M2QX" />
+          <button className="btn">Изпрати</button>
+        </div>
+      </form>
+      {msg && <p className={`notice ${msg.kind}`} style={{ margin: 0 }}>{msg.text}</p>}
+      <p className="hint" style={{ margin: 0 }}>Собственик сте? Създайте салон от страницата за вход → „Нов акаунт“ → „Имам салон“ (с друг имейл).</p>
     </div>
   );
 }

@@ -1,17 +1,17 @@
 // Demo home page: a pretend salon website with the widget embedded exactly as a
 // customer's site would embed it, plus links for the owner.
 import Script from 'next/script';
+import OpenChatButton from '@/components/OpenChatButton';
 
 export default function Home() {
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: '32px 16px 120px' }}>
+    <main style={{ maxWidth: 720, margin: '0 auto', padding: '32px 16px 96px' }}>
       <p className="hint" style={{ margin: 0 }}>Демо сайт на салон</p>
       <h1 style={{ fontSize: 32, lineHeight: 1.15, margin: '6px 0 12px' }}>Барбър Студио Витоша</h1>
       <p style={{ maxWidth: 520 }}>
         Класическо подстригване, брада и бръснене с горещ пешкир в центъра на София. Запазете час по всяко време — онлайн
         рецепцията отговаря веднага, на български и английски.
       </p>
-      <p className="hint">Натиснете бутона <b>„Запази час“</b> долу вдясно.</p>
 
       <section style={{ marginTop: 40, padding: 16, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--radius)' }}>
         <h2 style={{ fontSize: 18, margin: '0 0 8px' }}>За собственика</h2>
@@ -25,7 +25,12 @@ export default function Home() {
           </li>
         </ul>
       </section>
-      <Script src="/widget.js" data-salon="demo-barber" strategy="afterInteractive" />
+
+      <OpenChatButton label="Запази час онлайн" />
+      <p className="hint" style={{ textAlign: 'center', marginTop: 8 }}>Отговаря веднага, 24/7 — на български и английски</p>
+
+      {/* data-launcher="none": no floating button on this page; the big button above opens the chat. */}
+      <Script src="/widget.js" data-salon="demo-barber" data-launcher="none" strategy="afterInteractive" />
     </main>
   );
 }

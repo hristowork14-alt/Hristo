@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import { ownerApi } from './api';
+import Barbers from './Barbers';
 import Team from './Team';
 
 interface Hours { weekday: number; open: string; close: string }
@@ -83,6 +84,7 @@ export default function Settings({ token, onSaved }: { token: string; onSaved: (
       <div className="savebar">
         <button className="btn" onClick={save} disabled={busy}>{busy ? 'Запазване…' : 'Запази промените'}</button>
       </div>
+      <Barbers token={token} />
       <Team token={token} />
       <PasswordChange />
     </>

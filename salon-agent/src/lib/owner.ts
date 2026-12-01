@@ -167,3 +167,35 @@ export async function saveSettings(salon: Salon, input: z.infer<typeof SettingsI
     }
   });
 }
+
+// ── Barbers / stylists (the people the agent books customers with) ─────────────
+
+export async function listAllBarbers(salon: Salon) {
+  return getSql()`select id, name, active from staff where salon_id = ${salon.id} order by active desc, name`;
+}
+
+export const BarbersInput = z.object({
+  barbers: z
+    .array(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(60), active: z.boolean() }))
+    .max(50),
+});
+
+/** Saves the whole list. Barbers can't be deleted (bookings point to them); untick "active". */
+export async function saveBarbers(salon: Salon, input: z.infer<typeof BarbersInput>) {
+  await getSql().begin(async (tx) => {
+    for (const b of input.barbers) {
+      if (b.id) await tx`update staff set name = ${b.name}, active = ${b.active} where id = ${b.id} and salon_id = ${salon.id}`;
+      else await tx`insert into staff (salon_id, name, active) values (${salon.id}, ${b.name}, ${b.active})`;
+    }
+  });
+  return listAllBarbers(salon);
+}
+
+/** What a new salon still has to set up before the agent can book. */
+export async function setupStatus(salon: Salon) {
+  const [row] = await getSql()`
+    select (select count(*)::int from services where salon_id = ${salon.id} and active) as services,
+           (select count(*)::int from staff where salon_id = ${salon.id} and active) as barbers,
+           (select count(*)::int from working_hours where salon_id = ${salon.id}) as hours`;
+  return row as { services: number; barbers: number; hours: number };
+}

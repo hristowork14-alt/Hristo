@@ -175,3 +175,24 @@ textarea.field { resize: vertical; }
 .team-email { overflow-wrap: anywhere; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .team-actions { display: flex; gap: 6px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 17px; letter-spacing: 0.03em; }
+
+/* Big call-to-action (demo home page) */
+.btn.big-cta { width: 100%; min-height: 64px; margin-top: 24px; font-size: 20px; gap: 10px; border-radius: 14px; box-shadow: var(--shadow); }
+
+/* ── Login / sign-up ────────────────────────────────────────────────── */
+.seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 10px; padding: 4px; margin-bottom: 18px; }
+.seg button { min-height: 40px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.choice { display: grid; gap: 8px; margin: 4px 0 16px; }
+.choice label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.choice label.on { border-color: var(--brand); background: var(--brand-soft); }
+.choice input { margin-top: 4px; accent-color: var(--brand); }
+.field.mono { text-transform: uppercase; letter-spacing: 0.15em; }
+.joincode { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px; border-radius: 10px; background: var(--brand-soft); }
+.setup { border-color: var(--brand); margin-bottom: 12px; }
+.setup-list { margin: 0; padding-left: 4px; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.setup-list li.done { color: var(--muted); }
+.chatcard { margin-bottom: 12px; }
+.chatcard summary { cursor: pointer; }
+.snippet { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: 10px; border-radius: 8px; font-size: 13px; margin: 4px 0 0; }
