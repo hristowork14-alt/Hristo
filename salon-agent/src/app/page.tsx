@@ -1,7 +1,5 @@
-// Demo home page: a pretend salon website with the widget embedded exactly as a
-// customer's site would embed it, plus links for the owner.
-import Script from 'next/script';
-import OpenChatButton from '@/components/OpenChatButton';
+// Demo home page: a pretend salon website. The big button opens the salon's chat full screen.
+import Link from 'next/link';
 
 export default function Home() {
   return (
@@ -13,24 +11,13 @@ export default function Home() {
         рецепцията отговаря веднага, на български и английски.
       </p>
 
-      <section style={{ marginTop: 40, padding: 16, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--radius)' }}>
-        <h2 style={{ fontSize: 18, margin: '0 0 8px' }}>За собственика</h2>
-        <ul style={{ margin: 0, paddingLeft: 20 }}>
-          <li><a href="/dashboard">Табло за управление</a> — днешни часове, разговори, цени и работно време</li>
-          <li><a href="/chat">Чат на цял екран</a> — линк за Instagram, Facebook или Google</li>
-          <li>Кодът за вашия сайт (един ред):
-            <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', background: 'var(--surface-2)', padding: 10, borderRadius: 8, fontSize: 13 }}>
-              {'<script src="https://ВАШИЯТ-ДОМЕЙН/widget.js" data-salon="demo-barber" async></script>'}
-            </pre>
-          </li>
-        </ul>
-      </section>
-
-      <OpenChatButton label="Запази час онлайн" />
+      <Link href="/chat?salon=demo-barber" className="btn big-cta">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+        </svg>
+        Запази час онлайн
+      </Link>
       <p className="hint" style={{ textAlign: 'center', marginTop: 8 }}>Отговаря веднага, 24/7 — на български и английски</p>
-
-      {/* data-launcher="none": no floating button on this page; the big button above opens the chat. */}
-      <Script src="/widget.js" data-salon="demo-barber" data-launcher="none" strategy="afterInteractive" />
     </main>
   );
 }

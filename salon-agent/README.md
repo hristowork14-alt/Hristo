@@ -51,8 +51,8 @@ Design choices worth knowing:
 
 | | |
 | --- | --- |
-| Demo salon site with the chat widget | https://salonagent-hristo.netlify.app |
-| Full-screen chat | https://salonagent-hristo.netlify.app/chat |
+| Demo salon site (big „Запази час онлайн“ button → full-screen chat) | https://salonagent-hristo.netlify.app |
+| A salon's full-screen chat | https://salonagent-hristo.netlify.app/chat?salon=demo-barber (each salon's link and website code are in its dashboard, under Часове → „Как клиентите стигат до чата“) |
 | Owner dashboard | https://salonagent-hristo.netlify.app/dashboard |
 | Health check | https://salonagent-hristo.netlify.app/api/health |
 
@@ -188,7 +188,7 @@ The dashboard UI was also checked in a real browser (phone and desktop) against 
 
 **Before the meeting:** `npm run db:demo-data`, open the site on your laptop and the dashboard on your phone.
 
-1. **The website (30 s).** Open the demo site, tap **„Запази час“**, and type **„Колко струва подстригване с брада?“** → it quotes 25 € from the price list. *"It only ever quotes your prices."*
+1. **The website (30 s).** Open the demo site, tap **„Запази час онлайн“** (the chat opens full screen), and type **„Колко струва подстригване с брада?“** → it quotes 25 € from the price list. *"It only ever quotes your prices."*
 2. **A booking (40 s).** **„Искам утре следобед“** → it offers free times. **„В 15:00, Петър, 0888 123 456“** → booked, with a code. *"It checks both barbers' calendars. Two people can never get the same barber at the same time."*
 3. **The dashboard (30 s).** On your phone, under "Часове", Petar's booking is there with an **AI** badge, along with this week's numbers: bookings made by the AI and expected revenue.
 4. **A price change (10 s).** Under "Услуги", change the haircut to 16 € and save. Ask the chat again → 16 €. *"Change it here and the assistant knows instantly."*

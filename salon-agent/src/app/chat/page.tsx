@@ -1,14 +1,18 @@
 'use client';
-// /chat?salon=slug — full-page chat (handy for testing, or to link from Instagram/Google).
-import { useSearchParams } from 'next/navigation';
+// /chat?salon=slug — the salon's chat on the whole screen (from the home page button, or a
+// link in Instagram / Facebook / Google Maps).
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import ChatBox from '@/components/ChatBox';
 
 function FullChat() {
+  const router = useRouter();
   const salon = useSearchParams().get('salon') || 'demo-barber';
+  // Back to where the visitor came from; to the home page when opened directly.
+  const back = () => (window.history.length > 1 ? router.back() : router.push('/'));
   return (
-    <main style={{ maxWidth: 560, margin: '0 auto', height: '100dvh', borderInline: '1px solid var(--line)' }}>
-      <ChatBox salon={salon} />
+    <main className="chat-full">
+      <ChatBox salon={salon} onBack={back} />
     </main>
   );
 }

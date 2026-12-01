@@ -5,7 +5,7 @@ import { ownerApi } from './api';
 
 interface Service { id?: string; name_bg: string; name_en: string; duration_min: number; price: number; active: boolean }
 
-export default function Services({ token }: { token: string }) {
+export default function Services({ token, salonName }: { token: string; salonName: string }) {
   const [rows, setRows] = useState<Service[] | null>(null);
   const [currency, setCurrency] = useState('EUR');
   const [status, setStatus] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
@@ -28,7 +28,7 @@ export default function Services({ token }: { token: string }) {
     try {
       const d = await ownerApi<{ services: Service[] }>(token, 'services', { method: 'PUT', body: { services: rows } });
       setRows(d.services);
-      setStatus({ kind: 'ok', text: 'Запазено. Асистентът вече използва новите цени.' });
+      setStatus({ kind: 'ok', text: `Запазено за „${salonName}“ — асистентът вече използва новите цени.` });
     } catch {
       setStatus({ kind: 'danger', text: 'Не е запазено: проверете, че всяка услуга има име, продължителност 5–480 мин. и цена.' });
     } finally {
@@ -39,6 +39,9 @@ export default function Services({ token }: { token: string }) {
   if (!rows) return <p className="hint">Зареждане…</p>;
   return (
     <>
+      <h1 className="page-title">Услуги и цени на „{salonName}“</h1>
+      <p className="hint" style={{ marginTop: 0 }}>Асистентът казва само тези цени.</p>
+      {rows.length === 0 && <p className="notice warn">Още няма услуги. Добавете поне една, за да може асистентът да записва часове.</p>}
       <ul className="list">
         {rows.map((s, i) => (
           <li key={s.id ?? `new-${i}`} className={`card svc ${s.active ? '' : 'inactive'}`}>

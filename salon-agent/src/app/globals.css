@@ -196,3 +196,15 @@ textarea.field { resize: vertical; }
 .chatcard { margin-bottom: 12px; }
 .chatcard summary { cursor: pointer; }
 .snippet { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: 10px; border-radius: 8px; font-size: 13px; margin: 4px 0 0; }
+
+/* Full-screen chat page: header across the screen, a readable centred column below. */
+.chat-full { height: 100dvh; }
+.chat-full .chat-head { padding-inline: max(14px, calc((100% - 760px) / 2)); }
+.chat-full .chat-log { padding-inline: max(14px, calc((100% - 760px) / 2)); }
+.chat-full .chat-form { padding-inline: max(10px, calc((100% - 760px) / 2)); }
+.chat-head button.chat-back { font-size: 16px; font-weight: 600; padding: 6px 10px 6px 0; white-space: nowrap; }
+a.btn { text-decoration: none; }
+.topbar-sub { font-size: 12px; font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.page-title { font-size: 20px; margin: 0 0 4px; }
+.copyrow { display: flex; gap: 8px; align-items: flex-start; }
+.copyrow .snippet { flex: 1; min-width: 0; display: block; }

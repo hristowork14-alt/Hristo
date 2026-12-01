@@ -6,7 +6,7 @@ import { ownerApi } from './api';
 
 interface Barber { id?: string; name: string; active: boolean }
 
-export default function Barbers({ token }: { token: string }) {
+export default function Barbers({ token, salonName }: { token: string; salonName: string }) {
   const [rows, setRows] = useState<Barber[] | null>(null);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,7 +26,7 @@ export default function Barbers({ token }: { token: string }) {
       const clean = rows!.filter((b) => b.id || b.name.trim());
       const d = await ownerApi<{ barbers: Barber[] }>(token, 'barbers', { method: 'PUT', body: { barbers: clean } });
       setRows(d.barbers);
-      setMsg({ kind: 'ok', text: 'Запазено. Асистентът вече записва и при тях.' });
+      setMsg({ kind: 'ok', text: `Запазено за „${salonName}“ — асистентът вече записва и при тях.` });
     } catch {
       setMsg({ kind: 'danger', text: 'Не е запазено: всеки майстор трябва да има име.' });
     } finally {

@@ -10,7 +10,7 @@ interface Hours { weekday: number; open: string; close: string }
 interface SettingsData { name: string; address: string; phone: string; extra_info: string; hours: Hours[] }
 const DAYS = ['Понеделник', 'Вторник', 'Сряда', 'Четвъртък', 'Петък', 'Събота', 'Неделя'];
 
-export default function Settings({ token, onSaved }: { token: string; onSaved: (name: string) => void }) {
+export default function Settings({ token, salonName, onSaved }: { token: string; salonName: string; onSaved: (name: string) => void }) {
   const [data, setData] = useState<SettingsData | null>(null);
   // Per weekday (1-7): open? and times. Closed days keep their last times for convenience.
   const [days, setDays] = useState<{ open: boolean; from: string; to: string }[]>([]);
@@ -38,7 +38,7 @@ export default function Settings({ token, onSaved }: { token: string; onSaved: (
       const saved = await ownerApi<SettingsData>(token, 'settings', { method: 'PUT', body: { ...data, hours } });
       fill(saved);
       onSaved(saved.name);
-      setStatus({ kind: 'ok', text: 'Запазено. Асистентът вече използва новото работно време.' });
+      setStatus({ kind: 'ok', text: `Запазено за „${saved.name}“ — асистентът вече използва новото работно време.` });
     } catch {
       setStatus({ kind: 'danger', text: 'Не е запазено: проверете, че всеки отворен ден затваря след като отваря.' });
     } finally {
@@ -49,6 +49,7 @@ export default function Settings({ token, onSaved }: { token: string; onSaved: (
   if (!data) return <p className="hint">Зареждане…</p>;
   return (
     <>
+      <h1 className="page-title">Настройки на „{salonName}“</h1>
       <h2 className="section-title">Работно време</h2>
       <ul className="list">
         {days.map((d, i) => (
@@ -84,7 +85,7 @@ export default function Settings({ token, onSaved }: { token: string; onSaved: (
       <div className="savebar">
         <button className="btn" onClick={save} disabled={busy}>{busy ? 'Запазване…' : 'Запази промените'}</button>
       </div>
-      <Barbers token={token} />
+      <Barbers token={token} salonName={salonName} />
       <Team token={token} />
       <PasswordChange />
     </>

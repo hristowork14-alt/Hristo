@@ -70,19 +70,34 @@ export default function Today({ token, onGoTo }: { token: string; onGoTo: (tab: 
         </section>
       )}
       {data.me.role === 'owner' && (
-        <details className="card chatcard" open={!ready}>
-          <summary><b>Вашият онлайн чат</b> <span className="hint">— линк и код за сайта</span></summary>
-          <div className="form-stack" style={{ marginTop: 10 }}>
-            <div>
-              <div className="lbl">Линк за Instagram, Facebook, Google:</div>
-              <a href={`/chat?salon=${data.salon.slug}`} target="_blank" rel="noreferrer">{`${origin}/chat?salon=${data.salon.slug}`}</a>
+        <section className="card chatcard form-stack">
+          <a className="btn" href={`/chat?salon=${data.salon.slug}`} target="_blank" rel="noreferrer" style={{ minHeight: 52 }}>
+            Отвори чата на „{data.salon.name}“
+          </a>
+          <p className="hint" style={{ margin: 0 }}>Така го виждат клиентите ви — проверете цените и часовете след всяка промяна.</p>
+          <details open={!ready}>
+            <summary><b>Как клиентите стигат до чата</b></summary>
+            <div className="form-stack" style={{ marginTop: 10 }}>
+              <div>
+                <div className="lbl"><b>1. Линк</b> — сложете го в Instagram (bio), Facebook или Google Maps (поле „Уебсайт“ или „Резервации“):</div>
+                <div className="copyrow">
+                  <code className="snippet">{`${origin}/chat?salon=${data.salon.slug}`}</code>
+                  <CopyButton text={`${origin}/chat?salon=${data.salon.slug}`} />
+                </div>
+              </div>
+              <div>
+                <div className="lbl">
+                  <b>2. Код за сайт</b> — само ако салонът има собствен уебсайт. Дайте този ред на човека, който поддържа сайта: той
+                  го слага преди <code>&lt;/body&gt;</code> и на сайта ви се появява бутон „Запази час“. Кодът не се редактира — само се копира.
+                </div>
+                <div className="copyrow">
+                  <code className="snippet">{`<script src="${origin}/widget.js" data-salon="${data.salon.slug}" async></script>`}</code>
+                  <CopyButton text={`<script src="${origin}/widget.js" data-salon="${data.salon.slug}" async></script>`} />
+                </div>
+              </div>
             </div>
-            <div>
-              <div className="lbl">Код за вашия сайт (един ред, преди &lt;/body&gt;):</div>
-              <pre className="snippet">{`<script src="${origin}/widget.js" data-salon="${data.salon.slug}" async></script>`}</pre>
-            </div>
-          </div>
-        </details>
+          </details>
+        </section>
       )}
       <section className="stats" aria-label="Обобщение">
         <div className="stat"><div className="stat-num">{data.stats.today_count}</div><div className="stat-lbl">часа днес</div></div>
@@ -130,4 +145,19 @@ export default function Today({ token, onGoTo }: { token: string; onGoTo: (tab: 
       {active.length > 0 && <p className="hint" style={{ textAlign: 'right' }}>Общо за деня: {money(active.reduce((s, b) => s + b.price, 0), cur)}</p>}
     </>
   );
+}
+
+/** Copies text and briefly confirms. */
+function CopyButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setDone(true);
+      setTimeout(() => setDone(false), 2000);
+    } catch {
+      window.prompt('Копирайте:', text);
+    }
+  }
+  return <button type="button" className="btn secondary small" onClick={copy}>{done ? 'Копирано ✓' : 'Копирай'}</button>;
 }

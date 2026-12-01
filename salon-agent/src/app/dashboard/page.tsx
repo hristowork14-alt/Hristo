@@ -32,6 +32,7 @@ export default function Dashboard() {
   const [tab, setTab] = useState<TabId>('today');
   // Unknown until the server answers: no tabs are shown before that.
   const [role, setRole] = useState<'owner' | 'staff' | null>(null);
+  const [me, setMe] = useState('');
 
   useEffect(() => {
     const supabase = supabaseBrowser();
@@ -50,10 +51,11 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!token) return;
-    ownerApi<{ salon: { name: string }; me: { role: 'owner' | 'staff' } }>(token, 'overview')
+    ownerApi<{ salon: { name: string }; me: { role: 'owner' | 'staff'; email: string } }>(token, 'overview')
       .then((d) => {
         setSalonName(d.salon.name);
         setRole(d.me.role);
+        setMe(d.me.email);
       })
       .catch((e) => {
         const err = e.data?.error;
@@ -74,7 +76,10 @@ export default function Dashboard() {
     <div className="dash">
       <div className="dash-head">
       <header className="topbar">
-        <div className="topbar-title">{salonName || 'SalonAgent'}</div>
+        <div className="topbar-title">
+          {salonName || 'SalonAgent'}
+          {me && <div className="topbar-sub">{me} · {role === 'owner' ? 'собственик' : 'служител'}</div>}
+        </div>
         <button className="btn secondary small" onClick={logout}>Изход</button>
       </header>
       <nav className="tabbar" aria-label="Раздели">
@@ -93,8 +98,8 @@ export default function Dashboard() {
           <>
             {tab === 'today' && <Today token={token} onGoTo={setTab} />}
             {tab === 'chats' && <Conversations token={token} />}
-            {tab === 'services' && role === 'owner' && <Services token={token} />}
-            {tab === 'settings' && role === 'owner' && <Settings token={token} onSaved={setSalonName} />}
+            {tab === 'services' && role === 'owner' && <Services token={token} salonName={salonName} />}
+            {tab === 'settings' && role === 'owner' && <Settings token={token} salonName={salonName} onSaved={setSalonName} />}
             {tab === 'account' && <PasswordChange />}
           </>
         )}

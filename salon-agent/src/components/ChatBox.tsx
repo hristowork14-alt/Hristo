@@ -19,7 +19,7 @@ function storedSessionId(salon: string): string {
   }
 }
 
-export default function ChatBox({ salon, onClose }: { salon: string; onClose?: () => void }) {
+export default function ChatBox({ salon, onClose, onBack }: { salon: string; onClose?: () => void; onBack?: () => void }) {
   const [sessionId, setSessionId] = useState('');
   const [salonName, setSalonName] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
@@ -68,6 +68,7 @@ export default function ChatBox({ salon, onClose }: { salon: string; onClose?: (
   return (
     <div className="chat">
       <div className="chat-head">
+        {onBack && <button className="chat-back" onClick={onBack} aria-label="Назад">‹ Назад</button>}
         <div className="title">
           {salonName || 'Онлайн рецепция'}
           <div className="sub">Онлайн рецепция · отговаря веднага</div>
