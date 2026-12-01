@@ -8,6 +8,10 @@ A wishlist of books you want to buy. You **search a bookshop and pick a book fro
 - **Bulgarian / English** switch
 - **Installable** on a phone ("Add to Home Screen") with dark mode
 
+**Live:** https://my-book-wishlist.netlify.app
+
+> **One step left for you:** allow sign-in links to return to the site. See [section 5](#5-supabase-sign-in-settings-do-this-once). Until then, the email link may open daily-habits instead.
+
 ---
 
 ## Contents
@@ -15,7 +19,7 @@ A wishlist of books you want to buy. You **search a bookshop and pick a book fro
 1. [How it works](#1-how-it-works)
 2. [Why only Ozone.bg](#2-why-only-ozonebg)
 3. [What's already set up](#3-whats-already-set-up)
-4. [Put it online with Netlify](#4-put-it-online-with-netlify)
+4. [Netlify hosting](#4-netlify-hosting)
 5. [Supabase sign-in settings](#5-supabase-sign-in-settings-do-this-once)
 6. [Run it on your computer](#6-run-it-on-your-computer)
 7. [Updating the server functions](#7-updating-the-server-functions)
@@ -73,21 +77,29 @@ The wishlist shares the project with daily-habits. That means **the same user ac
 
 ---
 
-## 4. Put it online with Netlify
+## 4. Netlify hosting
 
-1. Push this repository to GitHub (already done if you're reading this there).
-2. Go to https://app.netlify.com → **Add new project** → **Import an existing project** → **GitHub** → pick this repository.
-3. **Base directory:** `book-wishlist`. This is important because the repository also contains other things. The build command (`npm run build`) and publish directory (`dist`) are read from `book-wishlist/netlify.toml`.
-4. **Environment variables** → add these two. Both are public values, not secrets:
+The site is live as Netlify project **my-book-wishlist** (https://my-book-wishlist.netlify.app, dashboard: https://app.netlify.com/projects/my-book-wishlist). The name `book-wishlist` was already taken on Netlify.
 
-   | Name                            | Value                                            |
-   | ------------------------------- | ------------------------------------------------ |
-   | `VITE_SUPABASE_URL`             | `https://ecuvycfkrehusdekkggr.supabase.co`       |
-   | `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_Byspo8y-spli-7yUgi8s-w_-rxlMs11` |
+- **Visitor access:** the live site is public. Preview deploys require your Netlify team login, the same as your other projects.
+- **Environment variables** (already set; both are public values, not secrets):
 
-5. **Deploy**. When it says "Published", copy your site address (e.g. `https://book-wishlist-xyz.netlify.app`) and do section 5.
+  | Name                            | Value                                            |
+  | ------------------------------- | ------------------------------------------------ |
+  | `VITE_SUPABASE_URL`             | `https://ecuvycfkrehusdekkggr.supabase.co`       |
+  | `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_Byspo8y-spli-7yUgi8s-w_-rxlMs11` |
 
-> If you change an environment variable later: **Deploys → Trigger deploy**. Vite bakes these values in at build time.
+- **How updates are deployed:** by uploading, like your other Netlify projects (it isn't linked to GitHub). Ask Claude to "deploy the book wishlist". Or, with the Netlify CLI, from the `book-wishlist/` folder:
+
+  ```bash
+  npx netlify-cli deploy --build --prod --site my-book-wishlist
+  ```
+
+  The build settings (`npm run build`, publish `dist`) come from `book-wishlist/netlify.toml`.
+
+- **"Powered by Netlify" badge:** Netlify shows a small badge in the bottom-right corner. The app leaves room for it, and messages appear at the top.
+
+> If you change an environment variable later, redeploy. Vite bakes these values in at build time.
 
 ---
 
@@ -95,9 +107,9 @@ The wishlist shares the project with daily-habits. That means **the same user ac
 
 The magic link has to be allowed to send people back to the wishlist.
 
-1. Supabase → project **daily-habits** → **Authentication → URL Configuration**.
-2. **Redirect URLs** → **Add URL**, add:
-   - `https://YOUR-SITE.netlify.app/**` (your address from section 4)
+1. Open https://supabase.com/dashboard/project/ecuvycfkrehusdekkggr/auth/url-configuration (project **daily-habits** → **Authentication → URL Configuration**).
+2. **Redirect URLs** → **Add URL**, add both, then **Save**:
+   - `https://my-book-wishlist.netlify.app/**`
    - `http://localhost:5173/**` (for running it on your computer)
 3. **Don't change the Site URL** and don't remove the existing entries. They belong to daily-habits.
 4. **Email template** (optional): **Authentication → Emails → Magic Link**. The same email goes out for both apps, so keep the wording general (e.g. "Your sign-in link"). The link inside (`{{ .ConfirmationURL }}`) automatically takes people back to the app they asked from.
@@ -155,21 +167,21 @@ Why the key is built in: Ozone's website refuses requests from cloud servers (wh
 
 ## 9. What has been verified
 
-| Check                                                                                                                                        | Result                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `npm test`: 38 unit tests (Ozone parsing on real saved responses, signing/tampering/expiry, both functions, database calls)                  | ✅                                         |
-| `npm run typecheck`, `npm run lint` (0 errors), `npm run build`                                                                              | ✅                                         |
-| Live Ozone search for "Дюн", "Harry Potter", "Малкият принц": real books, every buy link opens the product page, every cover is an image     | ✅                                         |
-| Row Level Security: user B can't see, change or delete user A's books; the browser can't insert; can't edit a title; anonymous can't read    | ✅                                         |
-| Deployed functions: CORS pre-check 204, no/invalid sign-in 401, search returns signed results (~1 s), add saves, duplicate 409               | ✅                                         |
-| Forged add (changed title or link) → `not_a_search_result`; free text → rejected; direct database insert → permission denied                 | ✅                                         |
-| Browser walkthrough on a phone and on desktop, Bulgarian and English, light and dark: search → add → reorder → bought → back → remove → undo | ✅                                         |
-| No horizontal scrolling at phone width; no console errors                                                                                    | ✅                                         |
-| Production build: service worker registers, manifest has 192/512/maskable icons                                                              | ✅                                         |
-| A real magic-link email arriving in an inbox                                                                                                 | ⏳ needs you: sign in once after section 5 |
-| Netlify deploy                                                                                                                               | ⏳ needs you (section 4)                   |
+| Check                                                                                                                                                                                                                              | Result                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `npm test`: 38 unit tests (Ozone parsing on real saved responses, signing/tampering/expiry, both functions, database calls)                                                                                                        | ✅                                         |
+| `npm run typecheck`, `npm run lint` (0 errors), `npm run build`                                                                                                                                                                    | ✅                                         |
+| Live Ozone search for "Дюн", "Harry Potter", "Малкият принц": real books, every buy link opens the product page, every cover is an image                                                                                           | ✅                                         |
+| Row Level Security: user B can't see, change or delete user A's books; the browser can't insert; can't edit a title; anonymous can't read                                                                                          | ✅                                         |
+| Deployed functions: CORS pre-check 204, no/invalid sign-in 401, search returns signed results (~1 s), add saves, duplicate 409                                                                                                     | ✅                                         |
+| Forged add (changed title or link) → `not_a_search_result`; free text → rejected; direct database insert → permission denied                                                                                                       | ✅                                         |
+| Browser walkthrough on a phone and on desktop, Bulgarian and English, light and dark: search → add → reorder → bought → back → remove → undo                                                                                       | ✅                                         |
+| No horizontal scrolling at phone width; no console errors                                                                                                                                                                          | ✅                                         |
+| Production build: service worker registers, manifest has 192/512/maskable icons                                                                                                                                                    | ✅                                         |
+| Live site https://my-book-wishlist.netlify.app: pages, deep links, security headers, PWA manifest + service worker; full flow in a phone browser (search → add 2 → reorder → bought → back → remove → undo) with no console errors | ✅                                         |
+| A real magic-link email arriving in an inbox and returning to the site                                                                                                                                                             | ⏳ needs you: section 5, then sign in once |
 
-The test used a temporary account, which was deleted afterwards along with its books.
+The tests used a temporary account, which was deleted afterwards along with its books.
 
 ---
 

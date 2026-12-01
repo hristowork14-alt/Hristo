@@ -15,7 +15,8 @@ export function Layout({ children }: { children: ReactNode }) {
     );
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4 pb-16">
+    // pb-28: extra bottom space so the last row can scroll clear of Netlify's floating site badge.
+    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4 pb-28">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-5 pb-4">
         <NavLink to="/" className="font-serif text-2xl font-semibold tracking-tight text-ink">
           {t('appName')}

@@ -20,7 +20,8 @@ export function App() {
       ) : (
         <SetupNeeded />
       )}
-      <Toaster position="bottom-center" richColors closeButton theme="system" />
+      {/* Top: the bottom-right corner is taken by Netlify's floating site badge. */}
+      <Toaster position="top-center" richColors closeButton theme="system" />
     </>
   );
 }
