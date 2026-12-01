@@ -143,3 +143,43 @@ describe('logging and handoff', () => {
     expect(c).toEqual({ handoff: true, handoff_reason: 'Клиентът пита за алергии' });
   });
 });
+
+describe('a salon that has not finished setting up (no services / no staff)', () => {
+  it('free times come from the opening hours; booking is handed to the salon', async () => {
+    // Same hours as the demo salon, but nothing else.
+    const [s] = await env.sql`insert into salons (slug, name, phone) values ('empty-salon', 'Empty Salon', '0888 999 000') returning *`;
+    await env.sql`insert into working_hours (salon_id, weekday, open_time, close_time)
+                  values (${s.id}, 3, '09:00', '18:00'), (${s.id}, 6, '10:00', '14:00')`;
+    const [conv] = await env.sql`insert into conversations (salon_id, channel, external_id) values (${s.id}, 'test', 'e1') returning id`;
+    const salon = (await env.sql`select * from salons where id = ${s.id}`)[0];
+    const c = { sql: env.sql, salon: salon as never, conversationId: conv.id, now: NOW };
+
+    const services = await runTool('get_services', {}, c);
+    expect(services.data).toMatchObject({ services: [], online_booking_ready: false });
+
+    const wed = await runTool('check_availability', { service: 'any', date: '2026-11-18' }, c);
+    expect(wed.ok).toBe(true);
+    expect(wed.data.online_booking_ready).toBe(false);
+    const times = wed.data.free_times as string[];
+    expect(times[0]).toBe('09:00');
+    expect(times.at(-1)).toBe('17:30');
+
+    // Saturday evening: closed after 14:00, earlier times offered.
+    const sat = await runTool('check_availability', { service: 'any', date: '2026-11-21' }, c);
+    expect(sat.data.opening_hours).toBe('10:00-14:00');
+    expect((sat.data.free_times as string[]).at(-1)).toBe('13:30');
+
+    // A closed day points to the next open days.
+    const sun = await runTool('check_availability', { service: 'any', date: '2026-11-22' }, c);
+    expect((sun.data.next_available as { date: string }[])[0].date).toBe('2026-11-25');
+
+    const book = await runTool('book_appointment', { name: 'Ана', phone: '0888123456', service: 'any', slot: '2026-11-18 10:00' }, c);
+    expect(book.data.error).toBe('online_booking_not_set_up');
+  });
+
+  it('a fully set-up salon is unchanged (no setup flag)', async () => {
+    const r = await runTool('check_availability', { service: env.services[0].id, date: '2026-11-17' }, ctx);
+    expect(r.data.online_booking_ready).toBeUndefined();
+    expect((await runTool('get_services', {}, ctx)).data.online_booking_ready).toBeUndefined();
+  });
+});

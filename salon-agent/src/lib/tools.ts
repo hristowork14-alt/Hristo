@@ -41,7 +41,7 @@ export const TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = [
     input_schema: {
       type: 'object',
       properties: {
-        service: { type: 'string', description: 'Service id from get_services' },
+        service: { type: 'string', description: 'Service id from get_services, or "any" if the salon has no services listed yet' },
         date: { type: 'string', description: 'Date in YYYY-MM-DD format, salon local time' },
       },
       required: ['service', 'date'],
@@ -177,17 +177,19 @@ type Handler<N extends ToolName> = (input: Input<N>, ctx: ToolContext) => Promis
 const HANDLERS: { [N in ToolName]: Handler<N> } = {
   async get_services(_input, ctx) {
     const services = await listServices(ctx.salon.id);
-    return {
-      ok: true,
-      data: {
-        currency: ctx.salon.currency,
-        services: services.map((s) => ({ id: s.id, name_bg: s.name_bg, name_en: s.name_en, duration_min: s.duration_min, price: s.price })),
-      },
+    const data: Record<string, unknown> = {
+      currency: ctx.salon.currency,
+      services: services.map((s) => ({ id: s.id, name_bg: s.name_bg, name_en: s.name_en, duration_min: s.duration_min, price: s.price })),
     };
+    if (!(await bookingReady(ctx))) Object.assign(data, NOT_READY);
+    return { ok: true, data };
   },
 
   async check_availability({ service, date }, ctx) {
-    const svc = findService(await listServices(ctx.salon.id), service);
+    const ready = await bookingReady(ctx);
+    // A salon still setting up (no services or no staff yet): free times come from the
+    // opening hours alone, so the assistant can still answer "when are you free?".
+    const svc = ready ? findService(await listServices(ctx.salon.id), service) : setupSlot(ctx);
     if (!svc) return fail('unknown_service', { hint: 'Call get_services and pass a service id' });
     const range = checkDateRange(date, ctx);
     if (range) return range;
@@ -202,6 +204,7 @@ const HANDLERS: { [N in ToolName]: Handler<N> } = {
       opening_hours: day.hours ? `${day.hours.open}-${day.hours.close}` : null,
       free_times: day.slots.map((s) => s.time),
     };
+    if (!ready) Object.assign(result, NOT_READY);
     if (day.slots.length === 0) {
       // Help the agent offer an alternative instead of a dead end.
       result.next_available = await nextAvailableDays(ctx, svc, date, 3);
@@ -216,6 +219,7 @@ const HANDLERS: { [N in ToolName]: Handler<N> } = {
     if (name.trim().length < 2 || !phone) return fail('missing_name_or_phone', { hint: "Ask for the customer's name and phone number" });
     const normalizedPhone = normalizePhone(phone);
     if (!normalizedPhone) return fail('invalid_phone', { hint: 'Ask the customer for a valid phone number' });
+    if (!(await bookingReady(ctx))) return fail('online_booking_not_set_up', { hint: NOT_READY.hint });
     const svc = findService(await listServices(ctx.salon.id), service);
     if (!svc) return fail('unknown_service', { hint: 'Call get_services and pass a service id' });
     const [, date, time] = slot.match(slotRe)!;
@@ -333,11 +337,37 @@ const HANDLERS: { [N in ToolName]: Handler<N> } = {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
+// ── A salon that hasn't finished setting up online booking ─────────────────────
+
+const SALON_CHAIR = 'salon';
+
+/** Online booking needs at least one active service and one active staff member. */
+async function bookingReady(ctx: ToolContext): Promise<boolean> {
+  const [services, staff] = await Promise.all([listServices(ctx.salon.id), listStaff(ctx.salon.id)]);
+  return services.length > 0 && staff.length > 0;
+}
+
+/** Stand-in "service" for a salon without services: one slot-step long, no price. */
+function setupSlot(ctx: ToolContext): Service {
+  return { id: 'any', name_bg: 'час', name_en: 'appointment', duration_min: ctx.salon.slot_step_min, price: 0 };
+}
+
+const NOT_READY = {
+  online_booking_ready: false,
+  hint:
+    'This salon has not finished setting up online booking (no services or no staff yet). You can still tell the customer ' +
+    'free times from check_availability (use service "any"); free_times come from the opening hours. When they pick a time, ' +
+    'call handoff_to_human with the chosen day and time so the salon confirms it, and tell the customer the salon will confirm. ' +
+    'Do not quote prices or say the booking is confirmed.',
+};
+
 /** Free slots for one service on one date. `ignoreBookingId` is used when rescheduling. */
 async function daySlots(ctx: ToolContext, svc: Service, date: string, ignoreBookingId?: string) {
   const tz = ctx.salon.timezone;
   const hours = (await listHours(ctx.salon.id)).find((h) => h.weekday === weekdayOf(date)) ?? null;
   const staff = await listStaff(ctx.salon.id);
+  // No staff added yet: treat the salon as one chair, so the opening hours still give free times.
+  const staffIds = staff.length ? staff.map((s) => s.id) : [SALON_CHAIR];
   const dayStart = fromLocal(date, '00:00', tz);
   const dayEnd = fromLocal(addDays(date, 1), '00:00', tz);
   const rows = await ctx.sql`
@@ -346,14 +376,14 @@ async function daySlots(ctx: ToolContext, svc: Service, date: string, ignoreBook
       and starts_at < ${dayEnd} and ends_at > ${dayStart}`;
   const busy: Busy[] = rows
     .filter((r) => r.id !== ignoreBookingId)
-    .map((r) => ({ staffId: r.staff_id, start: r.starts_at, end: r.ends_at }));
+    .map((r) => ({ staffId: staff.length ? r.staff_id : SALON_CHAIR, start: r.starts_at, end: r.ends_at }));
 
   const slots = computeSlots({
     date,
     hours,
     durationMin: svc.duration_min,
     stepMin: ctx.salon.slot_step_min,
-    staffIds: staff.map((s) => s.id),
+    staffIds,
     busy,
     tz,
     now: ctx.now,
