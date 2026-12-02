@@ -31,19 +31,27 @@ Every open item is marked `TODO` in `content.mjs`. While a field is `null` (or `
 | Book Wishlist / Habit Tracker tools | `tag` and `tools` on those projects                      |
 | Habit Tracker one-liner | `hook` on that project                                               |
 
-Run `node build.mjs` again after editing (Netlify does this automatically on every push).
+Run `node build.mjs` again after editing and redeploy (see below).
 
-## Deploying to Netlify
+## Deploying to Cloudflare Pages
 
-1. In Netlify, choose **Add new site → Import an existing project** and pick this GitHub repo.
-2. Set **Base directory** to `portfolio`. Netlify then reads `portfolio/netlify.toml`, which sets the build command (`node build.mjs`) and the publish folder (`dist`).
-3. Deploy. The site is served at a free `*.netlify.app` address.
-4. Later: **Domain management → Add a domain** to point `hristoportfolio.com` at it. No rebuild is needed.
+The site is hosted on Cloudflare Pages, so it uses none of the Netlify build credits.
+
+```bash
+cd portfolio
+node build.mjs
+CLOUDFLARE_ACCOUNT_ID=<account id> npx wrangler pages deploy dist --project-name hristo-portfolio --branch main
+```
+
+- The first time, create the project with `npx wrangler pages project create hristo-portfolio --production-branch main`.
+- The API token needs these account permissions: **Cloudflare Pages: Edit**, **Workers Scripts: Edit** and **Account Settings: Read**.
+- Security headers come from `_headers`, which the build copies into `dist/`. Cloudflare serves `404.html` for unknown pages.
+- To use a custom domain later: Cloudflare dashboard → **Workers & Pages → hristo-portfolio → Custom domains**.
+
+`netlify.toml` is still here in case the site ever goes back to Netlify. The `netlify.toml` at the repo root belongs to ProfileFinder and is not used by this site.
 
 ### Contact form
 
-The contact form uses Netlify Forms. Messages appear in the Netlify dashboard under **Forms → contact**. To get each one by email, go to **Project configuration → Notifications → Emails and webhooks → Form submission notifications → Add notification → Email notification**, choose the `contact` form, and enter your address.
+The form posts to [Web3Forms](https://web3forms.com), which emails every message to the address the access key was made for (free up to 250 messages a month). Put the key in `content.mjs` as `site.contact.web3formsKey`. It is public by design. While the key is `null`, the form is hidden and only the copy-email button is shown.
 
-The site uses no `mailto:` links on purpose. They only work when the visitor's device has a mail app set up, and otherwise open an account picker that goes nowhere. The email address is shown with a copy button instead.
-
-The `netlify.toml` at the repo root belongs to ProfileFinder and is not used by this site.
+The site uses no `mailto:` links on purpose. They only work when the visitor's device has a mail app set up, and otherwise open an account picker that goes nowhere.

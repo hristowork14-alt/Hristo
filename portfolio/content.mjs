@@ -51,6 +51,9 @@ export const site = {
     linkedin: null,
     // TODO: add the Upwork profile URL once it exists. While null, it is not shown.
     upwork: null,
+    // TODO: Web3Forms access key (free at web3forms.com, made for the address that should
+    // receive messages). Public by design. While null, the contact form is hidden.
+    web3formsKey: null,
   },
 };
 

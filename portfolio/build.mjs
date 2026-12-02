@@ -121,12 +121,18 @@ ${links
 </ul>`;
 }
 
-// Netlify Forms: Netlify detects this form at deploy time and stores submissions
-// (Netlify dashboard → Forms). Email alerts are set up in Netlify's notification settings.
+// Web3Forms (web3forms.com) emails every submission to the address the access key was made
+// for. The key is public by design. While it is not set, no form is shown (the email copy
+// button still works). The redirect is set to this site's /thanks/ page by the script below.
 function contactForm() {
-  return `<form class="contact-form" name="contact" method="POST" action="/thanks/" data-netlify="true" netlify-honeypot="bot-field">
-  <input type="hidden" name="form-name" value="contact">
-  <p class="hp"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+  const key = site.contact.web3formsKey;
+  if (!key) return '';
+  return `<form class="contact-form" method="POST" action="https://api.web3forms.com/submit">
+  <input type="hidden" name="access_key" value="${esc(key)}">
+  <input type="hidden" name="subject" value="New message from your portfolio">
+  <input type="hidden" name="from_name" value="Portfolio contact form">
+  <input type="hidden" name="redirect" value="https://web3forms.com/success" data-redirect>
+  <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
   <div class="field-row">
     <label class="field"><span>Name</span><input name="name" autocomplete="name" required></label>
     <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
@@ -145,6 +151,8 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
     else done('Select the address to copy it');
   });
 });
+var redirect = document.querySelector('[data-redirect]');
+if (redirect) redirect.value = location.origin + '/thanks/';
 var about = new URLSearchParams(location.search).get('about');
 var msg = document.querySelector('.contact-form textarea');
 if (about && msg && !msg.value) msg.value = "Hi Hristo, I'd like to ask about " + about + '. ';
@@ -345,6 +353,8 @@ function thanksPage() {
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync(join(root, 'assets'), join(out, 'assets'), { recursive: true });
+// Cloudflare Pages reads security headers from _headers in the published folder.
+cpSync(join(root, '_headers'), join(out, '_headers'));
 
 const write = (rel, html) => {
   const file = join(out, rel);
