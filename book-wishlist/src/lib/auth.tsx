@@ -1,29 +1,15 @@
-import type { Session } from '@supabase/supabase-js';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ApiError, createAccount } from './api';
-import { requireSupabase } from './supabase';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ApiError, getMe, logIn, logOut, signUp, type User } from './api';
 
 interface AuthState {
-  session: Session | null;
+  user: User | null;
   loading: boolean;
+  signInWithPassword: (email: string, password: string) => Promise<void>;
+  signUpWithPassword: (email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthState>({ session: null, loading: true });
-
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({ session: null, loading: true });
-
-  useEffect(() => {
-    const supabase = requireSupabase();
-    supabase.auth.getSession().then(({ data }) => setState({ session: data.session, loading: false }));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setState({ session, loading: false }));
-    return () => data.subscription.unsubscribe();
-  }, []);
-
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
-}
-
-export const useAuth = () => useContext(AuthContext);
+const AuthContext = createContext<AuthState | null>(null);
 
 /** Error codes the login screen knows how to explain. */
 export type AuthErrorCode = 'wrong_credentials' | 'email_taken' | 'invalid_email' | 'invalid_password' | 'rate_limited' | 'failed';
@@ -34,26 +20,56 @@ export class AuthError extends Error {
   }
 }
 
-export async function signInWithPassword(email: string, password: string): Promise<void> {
-  const { error } = await requireSupabase().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-  if (!error) return;
-  if (error.code === 'invalid_credentials' || error.status === 400) throw new AuthError('wrong_credentials');
-  if (error.status === 429) throw new AuthError('rate_limited');
-  throw new AuthError('failed');
+const known: AuthErrorCode[] = ['wrong_credentials', 'email_taken', 'invalid_email', 'invalid_password', 'rate_limited'];
+const toAuthError = (error: unknown) =>
+  new AuthError(error instanceof ApiError && known.includes(error.code as AuthErrorCode) ? (error.code as AuthErrorCode) : 'failed');
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Who is signed in? (The session itself is an httpOnly cookie the browser sends automatically.)
+  useEffect(() => {
+    let cancelled = false;
+    getMe()
+      .then((u) => !cancelled && setUser(u))
+      .catch(() => !cancelled && setUser(null))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const signInWithPassword = useCallback(async (email: string, password: string) => {
+    try {
+      setUser(await logIn(email.trim().toLowerCase(), password));
+    } catch (error) {
+      throw toAuthError(error);
+    }
+  }, []);
+
+  const signUpWithPassword = useCallback(async (email: string, password: string) => {
+    try {
+      setUser(await signUp(email.trim().toLowerCase(), password));
+    } catch (error) {
+      throw toAuthError(error);
+    }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    setUser(null);
+    await logOut().catch(() => undefined);
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, loading, signInWithPassword, signUpWithPassword, signOut }),
+    [user, loading, signInWithPassword, signUpWithPassword, signOut],
+  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-/** Creates an already-confirmed account (no email is sent), then signs in. */
-export async function signUpWithPassword(email: string, password: string): Promise<void> {
-  try {
-    await createAccount(email, password);
-  } catch (error) {
-    const code = error instanceof ApiError ? error.code : '';
-    const known: AuthErrorCode[] = ['email_taken', 'invalid_email', 'invalid_password', 'rate_limited'];
-    throw new AuthError(known.includes(code as AuthErrorCode) ? (code as AuthErrorCode) : 'failed');
-  }
-  await signInWithPassword(email, password);
-}
-
-export async function signOut(): Promise<void> {
-  await requireSupabase().auth.signOut();
+export function useAuth(): AuthState {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
+  return ctx;
 }

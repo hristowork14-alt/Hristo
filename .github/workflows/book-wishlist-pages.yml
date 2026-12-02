@@ -1,17 +1,13 @@
-# Builds the Book Wishlist (book-wishlist/) and publishes it to GitHub Pages:
-# https://hristowork14-alt.github.io/Hristo/
+# LEGACY copy of the Book Wishlist on GitHub Pages (https://hristowork14-alt.github.io/Hristo/),
+# backed by the old Supabase project. The live app is now on Vercel + Neon (see book-wishlist/README.md).
 #
-# Runs on every push to main that changes book-wishlist/, and on demand (Actions → Run workflow).
-# One-time setup: repo Settings → Pages → Source: "GitHub Actions".
+# This workflow no longer runs on push. It always rebuilds the last Supabase-based version
+# (commit 9b7db16), so running it by hand (Actions → Run workflow) can't break that copy.
+# To retire it: delete this file and switch Pages off in Settings → Pages.
 
 name: Book Wishlist → GitHub Pages
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'book-wishlist/**'
-      - '.github/workflows/book-wishlist-pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -31,6 +27,8 @@ jobs:
         working-directory: book-wishlist
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 9b7db16942f5d47497c76767b8cb4cae329a650d
 
       - uses: actions/setup-node@v4
         with:

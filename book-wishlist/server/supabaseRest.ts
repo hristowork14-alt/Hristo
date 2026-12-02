@@ -3,7 +3,7 @@
 // access token, and inserting a verified book for that user.
 
 import type { WishlistBook } from '../shared/types';
-import type { Auth, UserAdmin, WishlistStore } from './handlers';
+import { bearerToken, type Auth, type UserAdmin, type WishlistStore } from './handlers';
 
 export interface SupabaseServerConfig {
   url: string;
@@ -20,7 +20,9 @@ export function createSupabaseServer({ url, serviceKey, fetch: doFetch = fetch }
   const serviceHeaders = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
 
   const auth: Auth = {
-    async userIdFromToken(token) {
+    async userIdFromRequest(req) {
+      const token = bearerToken(req);
+      if (!token) return null;
       const res = await doFetch(`${base}/auth/v1/user`, { headers: { apikey: serviceKey, Authorization: `Bearer ${token}` } });
       if (!res.ok) return null;
       const user = (await res.json()) as { id?: unknown };

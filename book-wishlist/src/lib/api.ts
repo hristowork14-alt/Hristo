@@ -1,9 +1,7 @@
 import type { SearchResponse, SignedBookResult, WishlistBook } from '@shared/types';
-import { requireSupabase } from './supabase';
 
-// The two server functions run as Supabase Edge Functions in the same project.
-const FUNCTIONS_URL = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '')}/functions/v1`;
-const PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+// Everything goes to this app's own /api routes (Vercel Functions). The session is an httpOnly
+// cookie set by the server, so the browser code never sees a token.
 
 export class ApiError extends Error {
   constructor(
@@ -14,18 +12,21 @@ export class ApiError extends Error {
   }
 }
 
+export interface User {
+  id: string;
+  email: string;
+}
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const { data } = await requireSupabase().auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new ApiError('unauthorized', 401);
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, apikey: PUBLISHABLE_KEY ?? '' };
-  if (init.body) headers['Content-Type'] = 'application/json';
-  const res = await fetch(`${FUNCTIONS_URL}/${path}`, { ...init, headers });
+  const headers: Record<string, string> = {};
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(`/api/${path}`, { ...init, headers, credentials: 'same-origin' });
+  if (res.status === 204) return undefined as T;
   let body: unknown = null;
   try {
     body = await res.json();
   } catch {
-    // not JSON
+    // not JSON (e.g. the API isn't deployed)
   }
   if (!res.ok) {
     const code = (body as { error?: string } | null)?.error ?? (res.status === 404 ? 'not_configured' : 'server_error');
@@ -34,22 +35,26 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+// ── account ──
+export const getMe = () => call<{ user: User }>('auth/me').then((r) => r.user);
+export const signUp = (email: string, password: string) =>
+  call<{ user: User }>('auth/signup', { method: 'POST', body: JSON.stringify({ email, password }) }).then((r) => r.user);
+export const logIn = (email: string, password: string) =>
+  call<{ user: User }>('auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }).then((r) => r.user);
+export const logOut = () => call<{ ok: true }>('auth/logout', { method: 'POST', body: '{}' });
+
+// ── search & wishlist ──
 export function searchBooks(q: string, page = 0, signal?: AbortSignal): Promise<SearchResponse> {
   return call<SearchResponse>(`search?q=${encodeURIComponent(q)}&page=${page}`, { signal });
 }
 
+export const listBooks = () => call<{ books: WishlistBook[] }>('books').then((r) => r.books);
+
 export function addBook(result: SignedBookResult): Promise<{ book: WishlistBook }> {
-  return call<{ book: WishlistBook }>('add-book', { method: 'POST', body: JSON.stringify(result) });
+  return call<{ book: WishlistBook }>('books', { method: 'POST', body: JSON.stringify(result) });
 }
 
-/** Creates an already-confirmed email + password account (no sign-in needed yet, no email sent). */
-export async function createAccount(email: string, password: string): Promise<void> {
-  const res = await fetch(`${FUNCTIONS_URL}/sign-up`, {
-    method: 'POST',
-    headers: { apikey: PUBLISHABLE_KEY ?? '', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  if (res.ok) return;
-  const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  throw new ApiError(body?.error ?? 'server_error', res.status);
-}
+export const updateBook = (id: string, patch: Partial<Pick<WishlistBook, 'position' | 'bought_at'>>) =>
+  call<{ book: WishlistBook }>(`books/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+
+export const deleteBook = (id: string) => call<void>(`books/${id}`, { method: 'DELETE' });

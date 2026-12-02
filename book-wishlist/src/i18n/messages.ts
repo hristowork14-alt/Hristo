@@ -71,8 +71,6 @@ export const bg = {
   saveError: 'Промяната не беше запазена.',
   count: '{n} кн.',
 
-  setupTitle: 'Почти готово',
-  setupText: 'Липсват VITE_SUPABASE_URL и VITE_SUPABASE_PUBLISHABLE_KEY. Добави ги и пусни нов deploy (виж README).',
   coverMissing: 'Няма корица',
 };
 
@@ -149,7 +147,5 @@ export const en: Record<MessageKey, string> = {
   saveError: "The change wasn't saved.",
   count: '{n} books',
 
-  setupTitle: 'Almost there',
-  setupText: 'VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are missing. Add them and redeploy (see the README).',
   coverMissing: 'No cover',
 };

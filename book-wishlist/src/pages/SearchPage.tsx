@@ -7,7 +7,7 @@ import { Cover } from '@/components/Cover';
 import { useT } from '@/i18n/i18n';
 import { ApiError, addBook, searchBooks } from '@/lib/api';
 import type { MessageKey } from '@/i18n/messages';
-import { signOut } from '@/lib/auth';
+import { useAuth } from '@/lib/auth';
 import { useWishlist } from '@/lib/wishlist';
 
 const errorKey: Record<string, MessageKey> = {
@@ -19,6 +19,7 @@ const errorKey: Record<string, MessageKey> = {
 
 export function SearchPage() {
   const { t } = useT();
+  const { signOut } = useAuth();
   const [query, setQuery] = useState('');
   const [searchState, setState] = useState<
     | { kind: 'idle' }
@@ -146,6 +147,7 @@ function Notice({ children }: { children: string }) {
 
 function ResultCard({ result }: { result: SignedBookResult }) {
   const { t, lang } = useT();
+  const { signOut } = useAuth();
   const wishlist = useWishlist();
   const [adding, setAdding] = useState(false);
   const inList = wishlist.urls.has(result.url);

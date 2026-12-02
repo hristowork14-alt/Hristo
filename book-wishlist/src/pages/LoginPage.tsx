@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { useT } from '@/i18n/i18n';
 import type { MessageKey } from '@/i18n/messages';
-import { AuthError, signInWithPassword, signUpWithPassword, type AuthErrorCode } from '@/lib/auth';
+import { AuthError, useAuth, type AuthErrorCode } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 
 type Mode = 'signIn' | 'signUp';
@@ -21,6 +21,7 @@ const errorText: Record<ErrorKey, MessageKey> = {
 
 export function LoginPage() {
   const { t } = useT();
+  const { signInWithPassword, signUpWithPassword } = useAuth();
   const [mode, setMode] = useState<Mode>('signIn');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
