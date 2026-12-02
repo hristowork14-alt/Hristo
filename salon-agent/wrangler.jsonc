@@ -5,8 +5,10 @@
   "name": "salonagent",
   "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Static files are embedded in the Worker (cloudflare/embed-assets.mjs), so no "assets" upload.
   // Follow-ups and 24h reminders every 15 minutes (free on Cloudflare). See cloudflare/worker.ts.
   "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true },

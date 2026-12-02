@@ -47,6 +47,30 @@ Design choices worth knowing:
 
 ---
 
+## Live on Cloudflare (free)
+
+**https://salonagent.hristowork14.workers.dev** — start screen, client chat (`/chat?salon=adonis-barbershop-0emr`), owner dashboard (`/dashboard`), health (`/api/health`).
+
+| Piece | Free service |
+| --- | --- |
+| App (pages + API) | **Cloudflare Workers** (free plan), built with `@opennextjs/cloudflare` |
+| Database + logins | **Supabase** (unchanged) |
+| AI chat | **Workers AI**, model `@cf/openai/gpt-oss-120b` through the `AI` binding: no key; the free daily allowance covers roughly 15 chat messages a day, after which the chat answers politely with the salon's phone |
+| Follow-ups + reminders | **Cron Trigger** every 15 minutes (`cloudflare/worker.ts` calls `/api/cron`) |
+
+How it fits together:
+- `wrangler.jsonc`: Worker name, AI binding, cron and the non-secret settings. Secrets (`DATABASE_URL`, `CRON_SECRET`) are stored with Wrangler (`--secrets-file` or `wrangler secret put`).
+- `src/lib/db.ts`: on Workers, every request gets its own small Postgres client, because Workers cannot share a socket between requests. Node hosts keep one pool.
+- `cloudflare/embed-assets.mjs`: Next's static files are packed into the Worker and served from memory, so deploys need no separate asset upload.
+- AI choice (`src/lib/agent.ts` `aiProvider`): `AI_PROVIDER=claude|gemini|workers-ai`. With a Claude key set, Claude answers; that is the upgrade path when a salon pays.
+
+Deploy (needs a Cloudflare API token from the "Edit Cloudflare Workers" template in `CLOUDFLARE_API_TOKEN`):
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=... NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=... npm run cf:build
+npx wrangler deploy --var NEXT_PUBLIC_SUPABASE_URL:... --var NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:...
+```
+
 ## Free hosting for a portfolio: Vercel + Gemini
 
 Netlify's free plan has a monthly credit budget. Every production deploy and every AI-gateway call uses it, and when it's gone, deploys pause until the next billing cycle. A setup that costs $0:
