@@ -2,13 +2,14 @@ import { BookHeart, LogOut, Search } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useT } from '@/i18n/i18n';
-import { signOut } from '@/lib/auth';
+import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { LanguageSwitch } from './LanguageSwitch';
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useT();
   const navigate = useNavigate();
+  const { signOut } = useAuth();
   // Go back to the list's address first, so the next sign-in opens the list.
   const handleSignOut = () => {
     navigate('/', { replace: true });

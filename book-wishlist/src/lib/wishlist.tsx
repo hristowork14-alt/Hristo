@@ -1,10 +1,10 @@
 // Wishlist state shared by the list page and the search page (to show "In your list").
-// Reads, reorders, "bought" and deletes go straight to Supabase (RLS limits them to the user's own
-// rows). Adding only happens through the add-book function.
+// All reads and changes go through /api/books, which only ever touches the signed-in user's rows.
+// Adding only accepts unchanged search results (see server/handlers.ts).
 
 import type { WishlistBook } from '@shared/types';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { requireSupabase } from './supabase';
+import { deleteBook, listBooks, updateBook } from './api';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -26,8 +26,11 @@ interface Wishlist {
 const WishlistContext = createContext<Wishlist | null>(null);
 
 async function fetchBooks(): Promise<WishlistBook[] | null> {
-  const { data, error } = await requireSupabase().from('wishlist_books').select('*').order('position', { ascending: true });
-  return error ? null : (data as WishlistBook[]);
+  try {
+    return await listBooks();
+  } catch {
+    return null;
+  }
 }
 
 const byPosition = (a: WishlistBook, b: WishlistBook) => a.position - b.position || b.created_at.localeCompare(a.created_at);
@@ -62,8 +65,9 @@ export function WishlistProvider({ userId, children }: { userId: string; childre
     async (id: string, patch: Partial<Pick<WishlistBook, 'position' | 'bought_at'>>) => {
       const before = books;
       setBooks((list) => list.map((b) => (b.id === id ? { ...b, ...patch } : b)));
-      const { error } = await requireSupabase().from('wishlist_books').update(patch).eq('id', id);
-      if (error) {
+      try {
+        await updateBook(id, patch);
+      } catch (error) {
         setBooks(before);
         throw error;
       }
@@ -108,8 +112,7 @@ export function WishlistProvider({ userId, children }: { userId: string; childre
           return next;
         }),
       remove: async (id) => {
-        const { error } = await requireSupabase().from('wishlist_books').delete().eq('id', id);
-        if (error) throw error;
+        await deleteBook(id);
         setBooks((list) => list.filter((b) => b.id !== id));
         setHidden((h) => {
           const next = new Set(h);

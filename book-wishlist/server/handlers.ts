@@ -1,5 +1,6 @@
-// Request handlers for the two functions, written against small interfaces so tests can run them
-// without Netlify, Supabase or the internet.
+// Request handlers, written against small interfaces so tests can run them without a database or
+// the internet. Used by the Vercel functions (api/, cookie sessions + Neon) and by the legacy
+// Supabase Edge Functions (Bearer tokens).
 
 import * as z from 'zod/mini';
 import { signBook, verifyBook } from '../shared/signing';
@@ -12,8 +13,13 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 
 export interface Auth {
-  /** Returns the user id for a valid Supabase access token, or null. */
-  userIdFromToken(token: string): Promise<string | null>;
+  /** Returns the signed-in user's id for this request (session cookie or Bearer token), or null. */
+  userIdFromRequest(req: Request): Promise<string | null>;
+}
+
+/** The token from an `Authorization: Bearer …` header, if any. */
+export function bearerToken(req: Request): string | null {
+  return /^Bearer (.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1] ?? null;
 }
 
 export interface WishlistStore {
@@ -32,12 +38,7 @@ export function json(body: unknown, status = 200): Response {
 
 const error = (code: string, status: number) => json({ error: code }, status);
 
-async function requireUser(req: Request, auth: Auth): Promise<string | null> {
-  const header = req.headers.get('authorization') ?? '';
-  const token = /^Bearer (.+)$/i.exec(header)?.[1];
-  if (!token) return null;
-  return auth.userIdFromToken(token);
-}
+const requireUser = (req: Request, auth: Auth) => auth.userIdFromRequest(req);
 
 export interface SearchDeps {
   auth: Auth;

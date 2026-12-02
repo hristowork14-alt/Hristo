@@ -24,8 +24,9 @@ describe('createSupabaseServer', () => {
       const ok = (init.headers as Record<string, string>).Authorization === 'Bearer good';
       return new Response(JSON.stringify(ok ? { id: 'u1' } : { msg: 'bad jwt' }), { status: ok ? 200 : 401 });
     });
-    await expect(auth.userIdFromToken('good')).resolves.toBe('u1');
-    await expect(auth.userIdFromToken('bad')).resolves.toBeNull();
+    await expect(auth.userIdFromRequest(new Request('https://x', { headers: { Authorization: 'Bearer good' } }))).resolves.toBe('u1');
+    await expect(auth.userIdFromRequest(new Request('https://x', { headers: { Authorization: 'Bearer bad' } }))).resolves.toBeNull();
+    await expect(auth.userIdFromRequest(new Request('https://x'))).resolves.toBeNull();
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe('https://p.supabase.co/auth/v1/user');
   });
 
