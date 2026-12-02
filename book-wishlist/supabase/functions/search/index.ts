@@ -307,7 +307,21 @@ function createSupabaseServer({ url: url2, serviceKey, fetch: doFetch = fetch })
       return rows[0] ?? null;
     }
   };
-  return { auth, store };
+  const admin = {
+    async createConfirmedUser(email2, password) {
+      const res = await doFetch(`${base}/auth/v1/admin/users`, {
+        method: "POST",
+        headers: { ...serviceHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email2, password, email_confirm: true })
+      });
+      if (res.ok) return "created";
+      const body = await res.json().catch(() => ({}));
+      const text = `${body.error_code ?? ""} ${body.code ?? ""} ${body.msg ?? ""} ${body.message ?? ""}`;
+      if (res.status === 422 && /email_exists|already been registered|already registered/i.test(text)) return "taken";
+      throw new Error(`createUser HTTP ${res.status}: ${text.trim()}`);
+    }
+  };
+  return { auth, store, admin };
 }
 
 // server/edge.ts

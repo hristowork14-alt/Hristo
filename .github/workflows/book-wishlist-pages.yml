@@ -1,0 +1,67 @@
+# Builds the Book Wishlist (book-wishlist/) and publishes it to GitHub Pages:
+# https://hristowork14-alt.github.io/Hristo/
+#
+# Runs on every push to main that changes book-wishlist/, and on demand (Actions → Run workflow).
+# One-time setup: repo Settings → Pages → Source: "GitHub Actions".
+
+name: Book Wishlist → GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'book-wishlist/**'
+      - '.github/workflows/book-wishlist-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: book-wishlist-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: book-wishlist
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: book-wishlist/package-lock.json
+
+      - run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_BASE: /Hristo/
+          # Both values are public (they end up in the browser bundle); data is protected by
+          # Row Level Security in Supabase.
+          VITE_SUPABASE_URL: https://ecuvycfkrehusdekkggr.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Byspo8y-spli-7yUgi8s-w_-rxlMs11
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: book-wishlist/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

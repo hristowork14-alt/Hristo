@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const zodVersion = JSON.parse(readFileSync('node_modules/zod/package.json', 'utf8')).version;
 
-const functions = { search: 'serveSearch', 'add-book': 'serveAddBook' };
+const functions = { search: 'serveSearch', 'add-book': 'serveAddBook', 'sign-up': 'serveSignUp' };
 
 for (const [name, entry] of Object.entries(functions)) {
   const result = await build({

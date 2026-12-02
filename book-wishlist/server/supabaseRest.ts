@@ -3,7 +3,7 @@
 // access token, and inserting a verified book for that user.
 
 import type { WishlistBook } from '../shared/types';
-import type { Auth, WishlistStore } from './handlers';
+import type { Auth, UserAdmin, WishlistStore } from './handlers';
 
 export interface SupabaseServerConfig {
   url: string;
@@ -14,6 +14,7 @@ export interface SupabaseServerConfig {
 export function createSupabaseServer({ url, serviceKey, fetch: doFetch = fetch }: SupabaseServerConfig): {
   auth: Auth;
   store: WishlistStore;
+  admin: UserAdmin;
 } {
   const base = url.replace(/\/$/, '');
   const serviceHeaders = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
@@ -48,5 +49,20 @@ export function createSupabaseServer({ url, serviceKey, fetch: doFetch = fetch }
     },
   };
 
-  return { auth, store };
+  const admin: UserAdmin = {
+    async createConfirmedUser(email, password) {
+      const res = await doFetch(`${base}/auth/v1/admin/users`, {
+        method: 'POST',
+        headers: { ...serviceHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, email_confirm: true }),
+      });
+      if (res.ok) return 'created';
+      const body = (await res.json().catch(() => ({}))) as { error_code?: string; code?: string | number; msg?: string; message?: string };
+      const text = `${body.error_code ?? ''} ${body.code ?? ''} ${body.msg ?? ''} ${body.message ?? ''}`;
+      if (res.status === 422 && /email_exists|already been registered|already registered/i.test(text)) return 'taken';
+      throw new Error(`createUser HTTP ${res.status}: ${text.trim()}`);
+    },
+  };
+
+  return { auth, store, admin };
 }

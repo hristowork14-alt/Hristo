@@ -5,10 +5,9 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 
 export const isConfigured = Boolean(url && key);
 
-// Implicit flow: the magic link carries the session in the URL, so the link also works when the
-// email app opens it in a different browser than the one that asked for it.
+// Email + password sign-in only: no sign-in links, so there's nothing to read from the URL.
 export const supabase: SupabaseClient | null = isConfigured
-  ? createClient(url!, key!, { auth: { flowType: 'implicit', persistSession: true, detectSessionInUrl: true } })
+  ? createClient(url!, key!, { auth: { persistSession: true, detectSessionInUrl: false } })
   : null;
 
 export function requireSupabase(): SupabaseClient {

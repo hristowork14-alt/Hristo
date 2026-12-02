@@ -2,7 +2,7 @@
 // self-contained file at supabase/functions/<name>/index.ts, which is what gets deployed.
 
 import { DEFAULT_OZONE_CONFIG, createOzoneAdapter, type OzoneConfig } from '../shared/shops/ozone';
-import { createAddBookHandler, createSearchHandler, json } from './handlers';
+import { createAddBookHandler, createSearchHandler, createSignUpHandler, json } from './handlers';
 import { createSupabaseServer } from './supabaseRest';
 
 declare const Deno: {
@@ -86,5 +86,12 @@ export function serveAddBook() {
   serve('add-book', async () => {
     const s = await server();
     return s ? createAddBookHandler({ auth: s.auth, store: s.store, signingSecret: s.signingSecret }) : null;
+  });
+}
+
+export function serveSignUp() {
+  serve('sign-up', async () => {
+    const s = await server();
+    return s ? createSignUpHandler({ admin: s.admin }) : null;
   });
 }
