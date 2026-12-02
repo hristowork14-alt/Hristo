@@ -1,0 +1,18 @@
+// Cloudflare Workers config for SalonAgent (built with @opennextjs/cloudflare).
+// Deploy: npm run cf:deploy   (needs CLOUDFLARE_API_TOKEN; secrets are set with `wrangler secret put`)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "salonagent",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Follow-ups and 24h reminders every 15 minutes (free on Cloudflare). See cloudflare/worker.ts.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "observability": { "enabled": true },
+  // Non-secret settings. Secrets (DATABASE_URL, CRON_SECRET, AI keys) live in `wrangler secret`.
+  "vars": {
+    "DEFAULT_SALON_SLUG": "demo-barber",
+    "CLIENT_SALON_SLUG": "adonis-barbershop-0emr"
+  }
+}
