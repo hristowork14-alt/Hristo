@@ -84,9 +84,10 @@ ${body}
 <footer class="site-footer">
   <div class="wrap footer-inner">
     <span>© ${new Date().getFullYear()} ${esc(site.name)}</span>
-    <a href="mailto:${esc(site.contact.email)}">${esc(site.contact.email)}</a>
+    <span>${esc(site.contact.email)}</span>
   </div>
 </footer>
+${SCRIPT}
 </body>
 </html>
 `;
@@ -94,17 +95,23 @@ ${body}
 
 // ---------- pieces ----------
 
+// Email is a copy button, not a mailto: link — mailto depends on the visitor having a
+// mail app set up, and often just opens an account picker that goes nowhere.
 function contactLinks() {
   const c = site.contact;
-  const items = [
-    { href: `mailto:${c.email}`, label: 'Email', value: c.email, icon: 'mail' },
-    c.linkedin && { href: c.linkedin, label: 'LinkedIn', value: 'Hristo Petkov', icon: 'linkedin', ext: true },
-    c.upwork && { href: c.upwork, label: 'Upwork', value: 'Hire me on Upwork', icon: 'briefcase', ext: true },
+  const links = [
+    c.linkedin && { href: c.linkedin, label: 'LinkedIn', value: 'View my profile', icon: 'linkedin' },
+    c.upwork && { href: c.upwork, label: 'Upwork', value: 'Hire me on Upwork', icon: 'briefcase' },
   ].filter(Boolean);
   return `<ul class="contact-list">
-${items
+  <li><button type="button" class="contact-item" data-copy="${esc(c.email)}">
+    ${icon('mail')}
+    <span class="contact-label">Email</span>
+    <span class="contact-value">${esc(c.email)}<span class="copy-hint" aria-live="polite">Click to copy</span></span>
+  </button></li>
+${links
   .map(
-    (i) => `  <li><a class="contact-item" href="${esc(i.href)}"${i.ext ? ' target="_blank" rel="noopener noreferrer"' : ''}>
+    (i) => `  <li><a class="contact-item" href="${esc(i.href)}" target="_blank" rel="noopener noreferrer">
     ${icon(i.icon)}
     <span class="contact-label">${esc(i.label)}</span>
     <span class="contact-value">${esc(i.value)}</span>
@@ -113,6 +120,35 @@ ${items
   .join('\n')}
 </ul>`;
 }
+
+// Netlify Forms: Netlify detects this form at deploy time and stores submissions
+// (Netlify dashboard → Forms). Email alerts are set up in Netlify's notification settings.
+function contactForm() {
+  return `<form class="contact-form" name="contact" method="POST" action="/thanks/" data-netlify="true" netlify-honeypot="bot-field">
+  <input type="hidden" name="form-name" value="contact">
+  <p class="hp"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+  <div class="field-row">
+    <label class="field"><span>Name</span><input name="name" autocomplete="name" required></label>
+    <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
+  </div>
+  <label class="field"><span>Message</span><textarea name="message" rows="5" required placeholder="What would you like to build?"></textarea></label>
+  <button class="btn btn-primary" type="submit">Send message ${icon('arrowRight')}</button>
+</form>`;
+}
+
+const SCRIPT = `<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var hint = b.querySelector('.copy-hint');
+    var done = function (t) { if (hint) { hint.textContent = t; setTimeout(function () { hint.textContent = 'Click to copy'; }, 2000); } };
+    if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(function () { done('Copied'); }, function () { done('Select the address to copy it'); });
+    else done('Select the address to copy it');
+  });
+});
+var about = new URLSearchParams(location.search).get('about');
+var msg = document.querySelector('.contact-form textarea');
+if (about && msg && !msg.value) msg.value = "Hi Hristo, I'd like to ask about " + about + '. ';
+</script>`;
 
 function projectCard(p, i) {
   return `<li>
@@ -161,7 +197,7 @@ function homePage() {
       <p class="lede">${esc(site.intro)}</p>
       <div class="actions">
         <a class="btn btn-primary" href="#projects">See my projects ${icon('arrowRight')}</a>
-        <a class="btn" href="mailto:${esc(site.contact.email)}">${icon('mail')} Email me</a>
+        <a class="btn" href="#contact">${icon('mail')} Contact me</a>
       </div>
     </div>
     <div class="term" aria-label="Tools I build with">
@@ -216,8 +252,9 @@ ${site.tools.map((t) => `      <li class="tag${t.primary ? ' tag-primary' : ''}"
     <div>
       <h2 class="section-title">Let's work together</h2>
       <p class="lede">Have an agent, tool or automation in mind? Send me a short description of what you need and I'll get back to you.</p>
+      ${contactLinks()}
     </div>
-    ${contactLinks()}
+    ${contactForm()}
   </div>
 </section>`;
 
@@ -264,7 +301,7 @@ function projectPage(p, i) {
     </div>
 
     <div class="actions">${liveLink}
-      <a class="btn" href="mailto:${esc(site.contact.email)}?subject=${encodeURIComponent(`About ${p.title}`)}">${icon('mail')} Ask me about it</a>
+      <a class="btn" href="/?about=${encodeURIComponent(p.title)}#contact">${icon('mail')} Ask me about it</a>
     </div>
 
     <nav class="pager" aria-label="More projects">
@@ -290,6 +327,19 @@ function notFoundPage() {
   return layout({ title: 'Page not found', description: site.description, path: '/404', body });
 }
 
+function thanksPage() {
+  const body = `
+<section class="section">
+  <div class="wrap narrow">
+    <p class="eyebrow">Message sent</p>
+    <h1>Thanks — I got your message</h1>
+    <p class="lede">I'll reply to the email address you gave, usually within a day.</p>
+    <div class="actions"><a class="btn btn-primary" href="/#projects">Back to my projects ${icon('arrowRight')}</a></div>
+  </div>
+</section>`;
+  return layout({ title: 'Message sent', description: site.description, path: '/thanks/', body });
+}
+
 // ---------- write ----------
 
 rmSync(out, { recursive: true, force: true });
@@ -304,6 +354,7 @@ const write = (rel, html) => {
 
 write('index.html', homePage());
 write('404.html', notFoundPage());
+write('thanks/index.html', thanksPage());
 projects.forEach((p, i) => write(`projects/${p.slug}/index.html`, projectPage(p, i)));
 
-console.log(`Built ${projects.length + 2} pages into dist/`);
+console.log(`Built ${projects.length + 3} pages into dist/`);

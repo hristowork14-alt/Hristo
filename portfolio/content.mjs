@@ -46,7 +46,9 @@ export const site = {
 
   contact: {
     email: 'hristopetkov08@gmail.com',
-    linkedin: 'https://www.linkedin.com/in/hristo-undefined-78987a433',
+    // TODO: the URL from the plan (linkedin.com/in/hristo-undefined-78987a433) did not open the
+    // profile. Paste the real public profile URL here; while null, LinkedIn is not shown.
+    linkedin: null,
     // TODO: add the Upwork profile URL once it exists. While null, it is not shown.
     upwork: null,
   },

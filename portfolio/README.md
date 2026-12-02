@@ -40,4 +40,10 @@ Run `node build.mjs` again after editing (Netlify does this automatically on eve
 3. Deploy. The site is served at a free `*.netlify.app` address.
 4. Later: **Domain management → Add a domain** to point `hristoportfolio.com` at it. No rebuild is needed.
 
+### Contact form
+
+The contact form uses Netlify Forms. Messages appear in the Netlify dashboard under **Forms → contact**. To get each one by email, go to **Project configuration → Notifications → Emails and webhooks → Form submission notifications → Add notification → Email notification**, choose the `contact` form, and enter your address.
+
+The site uses no `mailto:` links on purpose. They only work when the visitor's device has a mail app set up, and otherwise open an account picker that goes nowhere. The email address is shown with a copy button instead.
+
 The `netlify.toml` at the repo root belongs to ProfileFinder and is not used by this site.

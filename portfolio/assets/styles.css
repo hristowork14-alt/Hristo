@@ -566,6 +566,10 @@ img {
 .contact-item {
   display: grid;
   grid-template-columns: auto auto 1fr;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   align-items: center;
   gap: 14px;
   padding: 16px 18px;
@@ -576,7 +580,8 @@ img {
   transition: border-color var(--ease);
 }
 
-.contact-item:hover {
+.contact-item:hover,
+.contact-item:focus-visible {
   border-color: var(--accent);
   text-decoration: none;
 }
@@ -809,4 +814,84 @@ img {
   .visual-placeholder {
     aspect-ratio: 4 / 3;
   }
+}
+
+/* ---------- contact form ---------- */
+
+.contact-grid .contact-list {
+  margin-top: 28px;
+}
+
+.copy-hint {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.contact-form {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+}
+
+.contact-form .btn {
+  justify-self: start;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+}
+
+.field-row {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 560px) {
+  .field-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--heading);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.field textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.field input:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.field textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.hp {
+  position: absolute;
+  left: -9999px;
 }
