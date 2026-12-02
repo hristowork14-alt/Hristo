@@ -2,15 +2,15 @@
 
 A wishlist of books you want to buy. You **search a bookshop and pick a book from the results**, like in an online shop. Each saved book keeps its **title, cover picture and a direct buy link** (plus author, the price when you added it, and the date). It isn't a notes app: every entry is a real book chosen from the shop's results, and the server enforces that.
 
-- Sign in with a **magic link** (email, no password)
+- Sign in with **email + password**. Creating an account is instant, with no confirmation email
 - **Search** Ozone.bg → **Add** → it's in your list
 - **Drag** to set your order, mark **Bought** (it moves to a "Bought" section), **Remove** (with Undo)
 - **Bulgarian / English** switch
 - **Installable** on a phone ("Add to Home Screen") with dark mode
 
-**Live:** https://my-book-wishlist.netlify.app
+**Live:** https://hristowork14-alt.github.io/Hristo/ (GitHub Pages, free)
 
-> **One step left for you:** allow sign-in links to return to the site. See [section 5](#5-supabase-sign-in-settings-do-this-once). Until then, the email link may open daily-habits instead.
+> The older Netlify copy (https://my-book-wishlist.netlify.app) still uses email links and can't be updated until Netlify credits are available again. Use the GitHub Pages address.
 
 ---
 
@@ -19,8 +19,8 @@ A wishlist of books you want to buy. You **search a bookshop and pick a book fro
 1. [How it works](#1-how-it-works)
 2. [Why only Ozone.bg](#2-why-only-ozonebg)
 3. [What's already set up](#3-whats-already-set-up)
-4. [Netlify hosting](#4-netlify-hosting)
-5. [Supabase sign-in settings](#5-supabase-sign-in-settings-do-this-once)
+4. [Hosting (GitHub Pages)](#4-hosting-github-pages)
+5. [Accounts and sign-in](#5-accounts-and-sign-in)
 6. [Run it on your computer](#6-run-it-on-your-computer)
 7. [Updating the server functions](#7-updating-the-server-functions)
 8. [If search stops working](#8-if-search-stops-working)
@@ -71,49 +71,33 @@ These parts are already live in your Supabase project **daily-habits** (`ecuvycf
 | Table `wishlist_books`   | Created, with Row Level Security (migration `book_wishlist_init`)         |
 | Edge Function `search`   | Deployed                                                                  |
 | Edge Function `add-book` | Deployed                                                                  |
+| Edge Function `sign-up`  | Deployed                                                                  |
 | Secrets                  | None needed (the functions use the key Supabase gives them automatically) |
 
-The wishlist shares the project with daily-habits. That means **the same user accounts** and the **same sign-in email template**. The daily-habits tables are untouched.
+The wishlist shares the project with daily-habits. That means **the same user accounts**: an email + password registered in one app works in the other. The daily-habits tables are untouched.
 
 ---
 
-## 4. Netlify hosting
+## 4. Hosting (GitHub Pages)
 
-The site is live as Netlify project **my-book-wishlist** (https://my-book-wishlist.netlify.app, dashboard: https://app.netlify.com/projects/my-book-wishlist). The name `book-wishlist` was already taken on Netlify.
+The app is published at **https://hristowork14-alt.github.io/Hristo/** by the workflow `.github/workflows/book-wishlist-pages.yml`.
 
-- **Visitor access:** the live site is public. Preview deploys require your Netlify team login, the same as your other projects.
-- **Environment variables** (already set; both are public values, not secrets):
+- **Updates are automatic:** every push to `main` that changes `book-wishlist/` runs the tests, builds the app and publishes it. You can also run it by hand: GitHub → **Actions** → **Book Wishlist → GitHub Pages** → **Run workflow**.
+- **One-time setup** (already needed once): GitHub → repo **Hristo** → **Settings → Pages** → **Source: GitHub Actions**.
+- The two Supabase values in the workflow are public (they end up in the browser anyway); Row Level Security protects the data. No secrets are stored in GitHub.
+- Pages serves the app under `/Hristo/`. The build gets that from `VITE_BASE=/Hristo/`, and a copy of `index.html` as `404.html` makes deep links such as `/Hristo/search` work.
 
-  | Name                            | Value                                            |
-  | ------------------------------- | ------------------------------------------------ |
-  | `VITE_SUPABASE_URL`             | `https://ecuvycfkrehusdekkggr.supabase.co`       |
-  | `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_Byspo8y-spli-7yUgi8s-w_-rxlMs11` |
-
-- **How updates are deployed:** by uploading, like your other Netlify projects (it isn't linked to GitHub). Ask Claude to "deploy the book wishlist". Or, with the Netlify CLI, from the `book-wishlist/` folder:
-
-  ```bash
-  npx netlify-cli deploy --build --prod --site my-book-wishlist
-  ```
-
-  The build settings (`npm run build`, publish `dist`) come from `book-wishlist/netlify.toml`.
-
-- **"Powered by Netlify" badge:** Netlify shows a small badge in the bottom-right corner. The app leaves room for it, and messages appear at the top.
-
-> If you change an environment variable later, redeploy. Vite bakes these values in at build time.
+**Netlify:** the project **my-book-wishlist** (https://my-book-wishlist.netlify.app) holds an older version with email-link sign-in. It can't be updated while the Netlify account's credits are used up. To update it later, ask Claude to "deploy the book wishlist to Netlify", or from `book-wishlist/` run `npx netlify-cli deploy --build --prod --site my-book-wishlist`. Its build settings come from `book-wishlist/netlify.toml`, and its env vars (the same two public values) are already set.
 
 ---
 
-## 5. Supabase sign-in settings (do this once)
+## 5. Accounts and sign-in
 
-The magic link has to be allowed to send people back to the wishlist.
-
-1. Open https://supabase.com/dashboard/project/ecuvycfkrehusdekkggr/auth/url-configuration (project **daily-habits** → **Authentication → URL Configuration**).
-2. **Redirect URLs** → **Add URL**, add both, then **Save**:
-   - `https://my-book-wishlist.netlify.app/**`
-   - `http://localhost:5173/**` (for running it on your computer)
-3. **Don't change the Site URL** and don't remove the existing entries. They belong to daily-habits.
-4. **Email template** (optional): **Authentication → Emails → Magic Link**. The same email goes out for both apps, so keep the wording general (e.g. "Your sign-in link"). The link inside (`{{ .ConfirmationURL }}`) automatically takes people back to the app they asked from.
-5. Supabase's built-in email sender only sends a few emails per hour. That's fine for personal use; for more, add your own SMTP under **Authentication → Emails → SMTP Settings**.
+- **Create account:** email + password (8–72 characters). The `sign-up` Edge Function creates the account **already confirmed** through Supabase's admin API, so no email is sent and you're signed in straight away. At most 10 sign-ups per hour from one internet address.
+- **Sign in:** email + password (Supabase's normal password sign-in).
+- **Why a function instead of a Supabase setting:** "Confirm email" is a setting for the whole Supabase project, which the habit tracker also uses. Leaving it alone keeps the habit tracker's sign-up unchanged.
+- **Forgotten password:** there's no reset button, because resetting by email needs an email link. Ask Claude to set a new password for your account (it's done directly in the Supabase database), or delete the user in Supabase → **Authentication → Users** (this also deletes their wishlist) and sign up again.
+- No email links are used anywhere, so the Supabase **Redirect URLs** setting doesn't matter for this app.
 
 ---
 
@@ -141,10 +125,10 @@ The functions' source is in `server/` and `shared/`. `npm run build:functions` b
 ```bash
 npm run build:functions
 npx supabase login
-npx supabase functions deploy search add-book --project-ref ecuvycfkrehusdekkggr --no-verify-jwt
+npx supabase functions deploy search add-book sign-up --project-ref ecuvycfkrehusdekkggr --no-verify-jwt
 ```
 
-(`--no-verify-jwt` is intentional. The functions check the user's sign-in themselves, and the browser's CORS pre-check must be allowed through.)
+(`--no-verify-jwt` is intentional. `search` and `add-book` check the user's sign-in themselves, `sign-up` is used before anyone is signed in, and the browser's CORS pre-check must be allowed through.)
 
 ---
 
@@ -167,19 +151,21 @@ Why the key is built in: Ozone's website refuses requests from cloud servers (wh
 
 ## 9. What has been verified
 
-| Check                                                                                                                                                                                                                              | Result                                     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `npm test`: 38 unit tests (Ozone parsing on real saved responses, signing/tampering/expiry, both functions, database calls)                                                                                                        | ✅                                         |
-| `npm run typecheck`, `npm run lint` (0 errors), `npm run build`                                                                                                                                                                    | ✅                                         |
-| Live Ozone search for "Дюн", "Harry Potter", "Малкият принц": real books, every buy link opens the product page, every cover is an image                                                                                           | ✅                                         |
-| Row Level Security: user B can't see, change or delete user A's books; the browser can't insert; can't edit a title; anonymous can't read                                                                                          | ✅                                         |
-| Deployed functions: CORS pre-check 204, no/invalid sign-in 401, search returns signed results (~1 s), add saves, duplicate 409                                                                                                     | ✅                                         |
-| Forged add (changed title or link) → `not_a_search_result`; free text → rejected; direct database insert → permission denied                                                                                                       | ✅                                         |
-| Browser walkthrough on a phone and on desktop, Bulgarian and English, light and dark: search → add → reorder → bought → back → remove → undo                                                                                       | ✅                                         |
-| No horizontal scrolling at phone width; no console errors                                                                                                                                                                          | ✅                                         |
-| Production build: service worker registers, manifest has 192/512/maskable icons                                                                                                                                                    | ✅                                         |
-| Live site https://my-book-wishlist.netlify.app: pages, deep links, security headers, PWA manifest + service worker; full flow in a phone browser (search → add 2 → reorder → bought → back → remove → undo) with no console errors | ✅                                         |
-| A real magic-link email arriving in an inbox and returning to the site                                                                                                                                                             | ⏳ needs you: section 5, then sign in once |
+| Check                                                                                                                                                                                                                                                                                                          | Result                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `npm test`: 38 unit tests (Ozone parsing on real saved responses, signing/tampering/expiry, both functions, database calls)                                                                                                                                                                                    | ✅                                               |
+| `npm run typecheck`, `npm run lint` (0 errors), `npm run build`                                                                                                                                                                                                                                                | ✅                                               |
+| Live Ozone search for "Дюн", "Harry Potter", "Малкият принц": real books, every buy link opens the product page, every cover is an image                                                                                                                                                                       | ✅                                               |
+| Row Level Security: user B can't see, change or delete user A's books; the browser can't insert; can't edit a title; anonymous can't read                                                                                                                                                                      | ✅                                               |
+| Deployed functions: CORS pre-check 204, no/invalid sign-in 401, search returns signed results (~1 s), add saves, duplicate 409                                                                                                                                                                                 | ✅                                               |
+| Forged add (changed title or link) → `not_a_search_result`; free text → rejected; direct database insert → permission denied                                                                                                                                                                                   | ✅                                               |
+| Browser walkthrough on a phone and on desktop, Bulgarian and English, light and dark: search → add → reorder → bought → back → remove → undo                                                                                                                                                                   | ✅                                               |
+| No horizontal scrolling at phone width; no console errors                                                                                                                                                                                                                                                      | ✅                                               |
+| Production build: service worker registers, manifest has 192/512/maskable icons                                                                                                                                                                                                                                | ✅                                               |
+| Earlier Netlify copy https://my-book-wishlist.netlify.app: pages, deep links, security headers, PWA manifest + service worker; full flow in a phone browser (search → add 2 → reorder → bought → back → remove → undo) with no console errors                                                                  | ✅                                               |
+| Password sign-in: `sign-up` function live (new account 201, duplicate 409, short password 400, CORS 204); account created already confirmed with **no email sent**; then password sign-in works                                                                                                                | ✅                                               |
+| Browser walkthrough of the GitHub Pages build (`/Hristo/` path): wrong password → message; mismatched passwords → message; create account → signed in; deep link to search; add a book; sign out → sign in → book still there; duplicate account → "Sign in instead"; Bulgarian and English; no console errors | ✅                                               |
+| The GitHub Pages site itself, after the first workflow run                                                                                                                                                                                                                                                     | ⏳ needs the one-time Pages setting in section 4 |
 
 The tests used a temporary account, which was deleted afterwards along with its books.
 
@@ -192,7 +178,7 @@ book-wishlist/
 ├── src/                       React app
 │   ├── pages/                 LoginPage, SearchPage, WishlistPage
 │   ├── components/            Layout, Cover, LanguageSwitch
-│   ├── lib/                   supabase, auth (magic link), api (functions), wishlist (state + reorder)
+│   ├── lib/                   supabase, auth (email + password), api (functions), wishlist (state + reorder)
 │   └── i18n/                  all on-screen text in Bulgarian and English (messages.ts)
 ├── shared/                    used by the server functions (and types by the app)
 │   ├── shops/ozone.ts         Ozone search, validation of links and covers
@@ -214,5 +200,5 @@ book-wishlist/
 - **Ozone can change its site or key.** Search then says Ozone isn't responding until it's updated (section 8). Saved books keep working; their buy links are normal Ozone product pages.
 - **Prices are saved when you add a book** and aren't updated afterwards. The list shows "price when added".
 - **The search limit** (60 searches per user per hour) is counted per server instance, so it's a soft limit.
-- **Shared with daily-habits:** same accounts and the same sign-in email. Deleting a user in Supabase also deletes their wishlist.
+- **Shared with daily-habits:** same accounts (email + password). Deleting a user in Supabase also deletes their wishlist.
 - **Remove + Undo:** a book is deleted about 5 seconds after you press Remove. If you close the app within those seconds, it stays in the list.

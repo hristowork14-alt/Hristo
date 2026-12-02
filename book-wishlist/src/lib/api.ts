@@ -41,3 +41,15 @@ export function searchBooks(q: string, signal?: AbortSignal): Promise<SearchResp
 export function addBook(result: SignedBookResult): Promise<{ book: WishlistBook }> {
   return call<{ book: WishlistBook }>('add-book', { method: 'POST', body: JSON.stringify(result) });
 }
+
+/** Creates an already-confirmed email + password account (no sign-in needed yet, no email sent). */
+export async function createAccount(email: string, password: string): Promise<void> {
+  const res = await fetch(`${FUNCTIONS_URL}/sign-up`, {
+    method: 'POST',
+    headers: { apikey: PUBLISHABLE_KEY ?? '', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  if (res.ok) return;
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  throw new ApiError(body?.error ?? 'server_error', res.status);
+}

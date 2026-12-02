@@ -1,6 +1,6 @@
 import { BookHeart, LogOut, Search } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useT } from '@/i18n/i18n';
 import { signOut } from '@/lib/auth';
 import { cn } from '@/lib/cn';
@@ -8,6 +8,12 @@ import { LanguageSwitch } from './LanguageSwitch';
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useT();
+  const navigate = useNavigate();
+  // Go back to the list's address first, so the next sign-in opens the list.
+  const handleSignOut = () => {
+    navigate('/', { replace: true });
+    void signOut();
+  };
   const tab = ({ isActive }: { isActive: boolean }) =>
     cn(
       'inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
@@ -25,7 +31,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <LanguageSwitch />
           <button
             type="button"
-            onClick={() => void signOut()}
+            onClick={handleSignOut}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-accent-soft hover:text-ink"
             title={t('signOut')}
             aria-label={t('signOut')}
