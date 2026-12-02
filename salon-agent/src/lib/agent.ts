@@ -2,7 +2,8 @@
 // and store everything. Every channel (web chat, Telegram, tests) goes through handleChat().
 import Anthropic from '@anthropic-ai/sdk';
 import { getSql } from './db';
-import { callGemini } from './gemini';
+import { callGemini, callWorkersAI } from './gemini';
+import { cfAi } from './cloudflare';
 import { buildSystemPrompt } from './prompt';
 import { getSalonById, getSalonBySlug, listHours, type Salon } from './salon';
 import { runTool, TOOL_DEFINITIONS, type Customer } from './tools';
@@ -114,8 +115,9 @@ export async function handleChat(input: ChatInput): Promise<ChatOutput> {
     reply = fallbackReply(salon, 'error');
   }
 
-  if (!reply) reply = fallbackReply(salon, 'error');
   const [after] = await sql`select handoff from conversations where id = ${conversationId}`;
+  // Some models end silently after a tool call. After a hand-off that is fine: say so.
+  if (!reply) reply = fallbackReply(salon, after.handoff ? 'handoff' : 'error');
   return { reply, conversationId, handoff: after.handoff };
 }
 
@@ -151,19 +153,24 @@ export function setDefaultModel(model: ModelCall | null) {
   defaultModel = model ?? ((params) => providerModel()(params));
 }
 
+export type AiProvider = 'claude' | 'gemini' | 'workers-ai';
+
 /**
- * Which AI answers: AI_PROVIDER=claude|gemini if set; otherwise Claude when a Claude key is
- * present (own key or Netlify AI Gateway), else Gemini (free tier) when GEMINI_API_KEY is set.
+ * Which AI answers: AI_PROVIDER=claude|gemini|workers-ai if set; otherwise Claude when a Claude
+ * key is present (own key or an AI gateway), else Gemini (free tier) when GEMINI_API_KEY is set,
+ * else Workers AI when running on Cloudflare with the AI binding (free daily allowance, no key).
  */
-export function aiProvider(): 'claude' | 'gemini' {
+export function aiProvider(): AiProvider {
   const forced = process.env.AI_PROVIDER;
-  if (forced === 'claude' || forced === 'gemini') return forced;
+  if (forced === 'claude' || forced === 'gemini' || forced === 'workers-ai') return forced;
   if (process.env.ANTHROPIC_API_KEY) return 'claude';
-  return process.env.GEMINI_API_KEY ? 'gemini' : 'claude';
+  if (process.env.GEMINI_API_KEY) return 'gemini';
+  return cfAi() ? 'workers-ai' : 'claude';
 }
 
 function providerModel(): ModelCall {
-  return aiProvider() === 'gemini' ? callGemini : callClaude;
+  const p = aiProvider();
+  return p === 'gemini' ? callGemini : p === 'workers-ai' ? callWorkersAI : callClaude;
 }
 
 /**

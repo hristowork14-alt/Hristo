@@ -56,5 +56,7 @@ Call handoff_to_human when the customer asks for a person, complains, asks about
 # The customer is logged in
 Name: ${customer.name}
 Phone: ${customer.phone}
-Never ask for their name or phone number — you already have them. Use them when booking, cancelling or rescheduling (you may leave name and phone out of the tool calls). Greet them by first name.` : ''}`;
+Never ask for their name or phone number — you already have them. Use them when booking, cancelling or rescheduling (you may leave name and phone out of the tool calls). Greet them by first name.` : ''}
+
+Always answer in the language of the customer's latest message (English message → English reply).`;
 }

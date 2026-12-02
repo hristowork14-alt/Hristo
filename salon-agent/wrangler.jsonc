@@ -10,9 +10,13 @@
   // Follow-ups and 24h reminders every 15 minutes (free on Cloudflare). See cloudflare/worker.ts.
   "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true },
+  // Workers AI (free daily allowance, no API key): the chat model when no Claude/Gemini key is set.
+  "ai": { "binding": "AI" },
   // Non-secret settings. Secrets (DATABASE_URL, CRON_SECRET, AI keys) live in `wrangler secret`.
   "vars": {
     "DEFAULT_SALON_SLUG": "demo-barber",
-    "CLIENT_SALON_SLUG": "adonis-barbershop-0emr"
+    "CLIENT_SALON_SLUG": "adonis-barbershop-0emr",
+    "AI_PROVIDER": "workers-ai",
+    "WORKERS_AI_MODEL": "@cf/openai/gpt-oss-120b"
   }
 }

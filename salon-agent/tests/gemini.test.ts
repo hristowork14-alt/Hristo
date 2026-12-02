@@ -1,7 +1,7 @@
 // Gemini (free tier) as the AI provider: the OpenAI-format API is mocked, no network.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aiProvider, handleChat, setDefaultModel } from '../src/lib/agent';
-import { fromOpenAI, toOpenAI } from '../src/lib/gemini';
+import { fromOpenAI, languageHint, normalizeWorkersAi, toOpenAI } from '../src/lib/gemini';
 import { TOOL_DEFINITIONS } from '../src/lib/tools';
 import { NOW, resetDb } from './helpers';
 
@@ -46,6 +46,37 @@ describe('provider choice', () => {
     expect(aiProvider()).toBe('claude');
     process.env.AI_PROVIDER = 'gemini';
     expect(aiProvider()).toBe('gemini');
+    process.env.AI_PROVIDER = 'workers-ai';
+    expect(aiProvider()).toBe('workers-ai');
+  });
+
+  it('on Cloudflare with only the AI binding, Workers AI answers', () => {
+    delete process.env.GEMINI_API_KEY;
+    const key = Symbol.for('__cloudflare-context__');
+    (globalThis as Record<symbol, unknown>)[key] = { env: { AI: { run: async () => ({}) } } };
+    try {
+      expect(aiProvider()).toBe('workers-ai');
+    } finally {
+      delete (globalThis as Record<symbol, unknown>)[key];
+    }
+    expect(aiProvider()).toBe('claude');
+  });
+});
+
+describe('Workers AI replies', () => {
+  it('adds an English reminder only when the latest customer message is in Latin letters', () => {
+    expect(languageHint([{ role: 'user', content: 'Hi, are you open on Sunday?' }])?.content).toMatch(/customer's language/);
+    expect(languageHint([{ role: 'user', content: 'Hi' }, { role: 'user', content: 'Колко струва подстригване?' }])).toBeNull();
+  });
+
+  it('accepts both the OpenAI format and the short binding format', () => {
+    const openai = { choices: [{ message: { content: 'Здравейте' } }] };
+    expect(normalizeWorkersAi(openai)).toBe(openai);
+    const short = normalizeWorkersAi({ response: null, tool_calls: [{ name: 'check_availability', arguments: { service: 'x', date: '2026-12-03' } }] });
+    const m = fromOpenAI(short, '@cf/test');
+    expect(m.stop_reason).toBe('tool_use');
+    expect(m.content[0]).toMatchObject({ type: 'tool_use', name: 'check_availability', input: { service: 'x', date: '2026-12-03' } });
+    expect(m.model).toBe('@cf/test');
   });
 });
 
@@ -95,6 +126,13 @@ describe('a full booking chat answered by Gemini', () => {
     expect(calls[2].body.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'assistant', 'user']);
     const [b] = await env.sql`select customer_phone, to_char(starts_at at time zone 'Europe/Sofia', 'HH24:MI') as t from bookings`;
     expect(b).toEqual({ customer_phone: '+359888123456', t: '15:00' });
+  });
+
+  it('a model that goes silent after handing off still tells the customer a person will call', async () => {
+    mockGemini([tool('handoff_to_human', { reason: 'алергия' }, 'h1'), text('')]);
+    const out = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'g-3', text: 'Имам алергия, искам човек', now: NOW });
+    expect(out.handoff).toBe(true);
+    expect(out.reply).toMatch(/колега/);
   });
 
   it('free-tier limit (429) gives the polite fallback reply', async () => {
