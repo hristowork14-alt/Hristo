@@ -2,6 +2,7 @@
 // and store everything. Every channel (web chat, Telegram, tests) goes through handleChat().
 import Anthropic from '@anthropic-ai/sdk';
 import { getSql } from './db';
+import { callGemini } from './gemini';
 import { buildSystemPrompt } from './prompt';
 import { getSalonById, getSalonBySlug, listHours, type Salon } from './salon';
 import { runTool, TOOL_DEFINITIONS, type Customer } from './tools';
@@ -145,9 +146,24 @@ function requestParams(system: string, messages: BetaMessageParam[]): CreatePara
 let client: Anthropic | null = null;
 
 // Routes (web, Telegram) use this. Tests swap in a scripted model with setDefaultModel().
-let defaultModel: ModelCall = (params) => callClaude(params);
+let defaultModel: ModelCall = (params) => providerModel()(params);
 export function setDefaultModel(model: ModelCall | null) {
-  defaultModel = model ?? ((params) => callClaude(params));
+  defaultModel = model ?? ((params) => providerModel()(params));
+}
+
+/**
+ * Which AI answers: AI_PROVIDER=claude|gemini if set; otherwise Claude when a Claude key is
+ * present (own key or Netlify AI Gateway), else Gemini (free tier) when GEMINI_API_KEY is set.
+ */
+export function aiProvider(): 'claude' | 'gemini' {
+  const forced = process.env.AI_PROVIDER;
+  if (forced === 'claude' || forced === 'gemini') return forced;
+  if (process.env.ANTHROPIC_API_KEY) return 'claude';
+  return process.env.GEMINI_API_KEY ? 'gemini' : 'claude';
+}
+
+function providerModel(): ModelCall {
+  return aiProvider() === 'gemini' ? callGemini : callClaude;
 }
 
 /**

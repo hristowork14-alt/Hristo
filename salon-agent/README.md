@@ -47,6 +47,29 @@ Design choices worth knowing:
 
 ---
 
+## Free hosting for a portfolio: Vercel + Gemini
+
+Netlify's free plan has a monthly credit budget. Every production deploy and every AI-gateway call uses it, and when it's gone, deploys pause until the next billing cycle. A setup that costs $0:
+
+| Piece | Free service |
+| --- | --- |
+| Hosting | **Vercel Hobby** (personal/portfolio projects) |
+| Database + logins | **Supabase** free project (unchanged) |
+| AI chat | **Google Gemini** free tier (`GEMINI_API_KEY`), through the same tools and rules as Claude |
+| Every-15-minute jobs | **Supabase pg_cron** calling `/api/cron` (`supabase/cron.sql`). Vercel Hobby crons run only once a day. |
+
+Steps:
+
+1. **Gemini key:** go to https://aistudio.google.com → *Get API key* → *Create API key*. No card is needed.
+2. **Vercel:** sign in at https://vercel.com with GitHub → *Add New → Project* → import the `Hristo` repo.
+   - **Root Directory:** `salon-agent`
+   - **Environment Variables:** paste the prepared `.env` values, then add `GEMINI_API_KEY`.
+   - Click **Deploy**.
+3. **Branch:** in *Settings → Git → Production Branch*, set the branch the code lives on (e.g. `claude/gifted-hamilton-31ahxl`), or merge it to `main`.
+4. **Jobs:** put your Vercel URL and `CRON_SECRET` into `supabase/cron.sql` and run it in Supabase (enable `pg_cron` and `pg_net` first).
+
+Gemini free-tier limits are roughly 10–15 messages per minute plus a daily cap; when a limit is hit, the chat answers politely with the salon's phone number. Google may use free-tier conversations to improve its products, so use test data in a public demo. With a Claude key (`ANTHROPIC_API_KEY`), Claude is used instead; `AI_PROVIDER` can force either.
+
 ## Live deployment
 
 | | |

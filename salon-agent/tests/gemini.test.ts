@@ -1,0 +1,105 @@
+// Gemini (free tier) as the AI provider: the OpenAI-format API is mocked, no network.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aiProvider, handleChat, setDefaultModel } from '../src/lib/agent';
+import { fromOpenAI, toOpenAI } from '../src/lib/gemini';
+import { TOOL_DEFINITIONS } from '../src/lib/tools';
+import { NOW, resetDb } from './helpers';
+
+let env: Awaited<ReturnType<typeof resetDb>>;
+let calls: { body: { model: string; messages: { role: string; content: string | null; tool_call_id?: string; tool_calls?: unknown[] }[]; tools?: { function: { name: string; parameters: Record<string, unknown> } }[] } }[];
+const saved = { ...process.env };
+
+/** Mocks Gemini: each queued reply answers one chat/completions call. */
+function mockGemini(replies: (object | { status: number; text: string })[]) {
+  calls = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    if (!String(url).startsWith('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions')) throw new Error(`unexpected ${url}`);
+    calls.push({ body: JSON.parse(String(init?.body)) });
+    const r = replies.shift();
+    if (!r) throw new Error('no reply queued');
+    if ('status' in r) return new Response((r as { text: string }).text, { status: (r as { status: number }).status });
+    return new Response(JSON.stringify(r), { status: 200 });
+  });
+}
+const text = (t: string) => ({ choices: [{ finish_reason: 'stop', message: { content: t } }] });
+const tool = (name: string, args: object, id?: string) => ({
+  choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ ...(id ? { id } : {}), type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }],
+});
+
+beforeEach(async () => {
+  env = await resetDb();
+  process.env.GEMINI_API_KEY = 'test-key';
+  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.AI_PROVIDER;
+  setDefaultModel(null); // use the real provider choice (-> Gemini)
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  process.env = { ...saved };
+  setDefaultModel(null);
+});
+
+describe('provider choice', () => {
+  it('Gemini when only a Gemini key is set; Claude when a Claude key exists; AI_PROVIDER wins', () => {
+    expect(aiProvider()).toBe('gemini');
+    process.env.ANTHROPIC_API_KEY = 'x';
+    expect(aiProvider()).toBe('claude');
+    process.env.AI_PROVIDER = 'gemini';
+    expect(aiProvider()).toBe('gemini');
+  });
+});
+
+describe('translation', () => {
+  it('tools become functions without additionalProperties; tool results become tool messages', () => {
+    const { messages, tools } = toOpenAI({
+      model: 'x', max_tokens: 10, system: 'SYS', tools: TOOL_DEFINITIONS,
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'Цени?' }] },
+        { role: 'assistant', content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'tool_use', id: 'tu1', name: 'get_services', input: {} }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu1', content: '{"services":[]}' }] },
+      ],
+    } as never);
+    expect(messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool']);
+    expect(messages[3]).toMatchObject({ tool_call_id: 'tu1', content: '{"services":[]}' });
+    expect(tools.map((t) => t.function.name)).toEqual(TOOL_DEFINITIONS.map((t) => t.name));
+    expect(JSON.stringify(tools)).not.toContain('additionalProperties');
+    expect((tools[0].function.parameters as { properties: object }).properties).toEqual({});
+  });
+
+  it('a tool call without an id gets one; bad JSON arguments become {}', () => {
+    const m = fromOpenAI({ choices: [{ finish_reason: 'tool_calls', message: { tool_calls: [{ type: 'function', function: { name: 'get_services', arguments: '{oops' } }] } }] });
+    expect(m.stop_reason).toBe('tool_use');
+    expect(m.content[0]).toMatchObject({ type: 'tool_use', name: 'get_services', input: {} });
+    expect((m.content[0] as { id: string }).id).toMatch(/^call_/);
+  });
+});
+
+describe('a full booking chat answered by Gemini', () => {
+  it('tools run, the booking is made, history replays on the next turn', async () => {
+    const haircut = env.svc('Мъжко подстригване').id;
+    mockGemini([
+      tool('check_availability', { service: haircut, date: '2026-11-17' }, 'g1'),
+      text('Утре имаме 15:00 и 16:00. Кое ви е удобно?'),
+      tool('book_appointment', { name: 'Петър', phone: '0888 123 456', service: haircut, slot: '2026-11-17 15:00' }), // no id
+      text('Готово, Петър! Утре в 15:00.'),
+    ]);
+    const t1 = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'g-1', text: 'Час утре следобед?', now: NOW });
+    expect(t1.reply).toBe('Утре имаме 15:00 и 16:00. Кое ви е удобно?');
+    // The tool result went back to Gemini as a "tool" message with the same id.
+    expect(calls[1].body.messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'g1' });
+    expect(calls[0].body.model).toBe('gemini-3.8-flash');
+
+    const t2 = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'g-1', text: 'В 15:00, Петър, 0888 123 456', now: NOW });
+    expect(t2.reply).toBe('Готово, Петър! Утре в 15:00.');
+    // Turn two replayed the whole first turn (stored in the usual format).
+    expect(calls[2].body.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'assistant', 'user']);
+    const [b] = await env.sql`select customer_phone, to_char(starts_at at time zone 'Europe/Sofia', 'HH24:MI') as t from bookings`;
+    expect(b).toEqual({ customer_phone: '+359888123456', t: '15:00' });
+  });
+
+  it('free-tier limit (429) gives the polite fallback reply', async () => {
+    mockGemini([{ status: 429, text: 'RESOURCE_EXHAUSTED' }]);
+    const out = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'g-2', text: 'Здравейте', now: NOW });
+    expect(out.reply).toMatch(/технически проблем/);
+  });
+});

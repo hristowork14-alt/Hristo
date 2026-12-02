@@ -2,6 +2,7 @@
 // With "Authorization: Bearer <CRON_SECRET>" and ?probe=pooler it also tries the Supabase
 // pooler hosts for this project (aws-0/1/2-<region>) and says which one accepts the login.
 import { NextResponse } from 'next/server';
+import { aiProvider } from '@/lib/agent';
 import { createSql, getSql } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -13,7 +14,12 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const out: Record<string, unknown> = {
     database: 'unknown',
-    ai: process.env.ANTHROPIC_API_KEY ? (process.env.ANTHROPIC_BASE_URL?.includes('api.anthropic.com') !== false ? 'own key' : 'gateway') : 'missing',
+    ai:
+      aiProvider() === 'gemini'
+        ? (process.env.GEMINI_API_KEY ? 'gemini' : 'missing')
+        : process.env.ANTHROPIC_API_KEY
+          ? (process.env.ANTHROPIC_BASE_URL?.includes('api.anthropic.com') !== false ? 'own key' : 'gateway')
+          : 'missing',
     login: process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ? 'configured' : 'missing',
     telegram: process.env.TELEGRAM_BOT_TOKEN ? 'configured' : 'off',
   };
