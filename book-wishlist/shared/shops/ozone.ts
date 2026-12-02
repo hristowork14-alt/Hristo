@@ -17,9 +17,13 @@ import type { ShopAdapter } from './types';
 
 export const OZONE_SEARCH_PAGE = 'https://www.ozone.bg/catalogsearch/result/?q=kniga';
 const CONFIG_TTL_MS = 24 * 60 * 60 * 1000;
-const HITS_PER_PAGE = 24;
-const BOOKS_CATEGORY = 'Книги и учебници';
-const BOOK_ACCESSORIES = 'Книги и учебници /// Аксесоари за книги';
+export const HITS_PER_PAGE = 30;
+/**
+ * Ozone's product type for books. Every book has it, including supplier-stock and imported
+ * editions that have no category (e.g. "Deep Work"), so it finds far more books than filtering by
+ * the "Книги и учебници" category. Mugs, toys, games and merchandise use other types.
+ */
+export const BOOK_FILTER = 'attribute_set_id=12';
 
 export interface OzoneConfig {
   appId: string;
@@ -69,7 +73,14 @@ const hitSchema = z.object({
   price: z.optional(z.nullable(z.object({ EUR: z.optional(z.object({ default: z.optional(z.number()) })) }))),
 });
 
-const responseSchema = z.object({ hits: z.array(z.unknown()) });
+const responseSchema = z.object({ hits: z.array(z.unknown()), nbPages: z.optional(z.number()) });
+
+/** Records that carry book data (author or publisher). Used only by the no-filter fallback. */
+function looksLikeBook(raw: unknown): boolean {
+  const r = raw as { oz_books_author?: unknown; oz_books_publisher?: unknown } | null;
+  const present = (v: unknown) => (Array.isArray(v) ? v.length > 0 : typeof v === 'string' && v.trim() !== '');
+  return present(r?.oz_books_author) || present(r?.oz_books_publisher);
+}
 
 const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', '#39': "'" };
 
@@ -161,14 +172,15 @@ export function createOzoneAdapter(options: OzoneAdapterOptions = {}): ShopAdapt
     return config;
   }
 
-  async function query(config: OzoneConfig, q: string, signal: AbortSignal): Promise<Response> {
+  async function query(config: OzoneConfig, q: string, page: number, filter: string | null, signal: AbortSignal): Promise<Response> {
     const params = new URLSearchParams({
       query: q,
+      page: String(page),
       hitsPerPage: String(HITS_PER_PAGE),
-      facetFilters: JSON.stringify([`categories.level0:${BOOKS_CATEGORY}`, `categories.level1:-${BOOK_ACCESSORIES}`]),
-      attributesToRetrieve: JSON.stringify(['name', 'url', 'image_url', 'oz_books_author', 'price']),
+      attributesToRetrieve: JSON.stringify(['name', 'url', 'image_url', 'oz_books_author', 'oz_books_publisher', 'price']),
       attributesToHighlight: '[]',
     });
+    if (filter) params.set('filters', filter);
     const host = `${config.appId.toLowerCase()}-dsn.algolia.net`;
     return doFetch(`https://${host}/1/indexes/${encodeURIComponent(`${config.indexName}_products`)}/query`, {
       method: 'POST',
@@ -182,29 +194,41 @@ export function createOzoneAdapter(options: OzoneAdapterOptions = {}): ShopAdapt
     });
   }
 
+  async function run(q: string, page: number, filter: string | null, signal: AbortSignal) {
+    let config = await loadConfig(signal, false);
+    let res = await query(config, q, page, filter, signal);
+    if (res.status === 401 || res.status === 403 || res.status === 404) {
+      // The key or index changed: read the page again once.
+      config = await loadConfig(signal, true);
+      res = await query(config, q, page, filter, signal);
+    }
+    if (!res.ok) throw new ShopUnavailableError(`Ozone search HTTP ${res.status}`);
+    const body = responseSchema.safeParse(await res.json());
+    if (!body.success) throw new ShopUnavailableError('Unexpected Ozone search response');
+    return { hits: body.data.hits, nbPages: body.data.nbPages ?? 0 };
+  }
+
   return {
     id: 'ozone',
-    async search(q, signal) {
-      let config = await loadConfig(signal, false);
-      let res = await query(config, q, signal);
-      if (res.status === 401 || res.status === 403 || res.status === 404) {
-        // The key or index changed: read the page again once.
-        config = await loadConfig(signal, true);
-        res = await query(config, q, signal);
+    async search(q, signal, page = 0) {
+      let { hits, nbPages } = await run(q, page, BOOK_FILTER, signal);
+      if (hits.length === 0 && page === 0) {
+        // Safety net in case Ozone ever renumbers its product types: search everything and keep
+        // only records with book data.
+        const all = await run(q, page, null, signal);
+        hits = all.hits.filter(looksLikeBook);
+        nbPages = hits.length > 0 ? 1 : 0;
       }
-      if (!res.ok) throw new ShopUnavailableError(`Ozone search HTTP ${res.status}`);
-      const body = responseSchema.safeParse(await res.json());
-      if (!body.success) throw new ShopUnavailableError('Unexpected Ozone search response');
       const seen = new Set<string>();
       const results: BookResult[] = [];
-      for (const hit of body.data.hits) {
+      for (const hit of hits) {
         const book = mapOzoneHit(hit);
         if (book && !seen.has(book.url)) {
           seen.add(book.url);
           results.push(book);
         }
       }
-      return results;
+      return { results, hasMore: page + 1 < nbPages };
     },
   };
 }

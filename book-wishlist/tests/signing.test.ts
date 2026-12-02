@@ -44,7 +44,7 @@ describe('searchShops', () => {
   it('returns working shops and lists failing ones', async () => {
     const result = await searchShops(
       [
-        { id: 'ozone', search: async () => [book] },
+        { id: 'ozone', search: async () => ({ results: [book], hasMore: true }) },
         {
           id: 'ozone',
           search: async () => {
@@ -55,15 +55,17 @@ describe('searchShops', () => {
       'q',
       1000,
     );
-    expect(result).toEqual({ results: [book], failedShops: ['ozone'] });
+    expect(result).toEqual({ results: [book], failedShops: ['ozone'], hasMore: true });
   });
 
   it('times out slow shops', async () => {
     const slow = {
       id: 'ozone' as const,
       search: (_q: string, signal: AbortSignal) =>
-        new Promise<BookResult[]>((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')))),
+        new Promise<{ results: BookResult[]; hasMore: boolean }>((_, reject) =>
+          signal.addEventListener('abort', () => reject(new Error('aborted'))),
+        ),
     };
-    await expect(searchShops([slow], 'q', 20)).resolves.toEqual({ results: [], failedShops: ['ozone'] });
+    await expect(searchShops([slow], 'q', 20)).resolves.toEqual({ results: [], failedShops: ['ozone'], hasMore: false });
   });
 });

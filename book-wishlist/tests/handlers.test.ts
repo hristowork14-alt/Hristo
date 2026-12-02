@@ -14,16 +14,20 @@ const book: BookResult = {
   currency: 'EUR',
 };
 const auth: Auth = { userIdFromToken: async (t) => (t === 'good' ? 'user-1' : null) };
-const get = (q: string, token = 'good') =>
-  new Request(`https://x.test/.netlify/functions/search?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${token}` } });
+const get = (q: string, token = 'good', page?: string) =>
+  new Request(`https://x.test/functions/v1/search?q=${encodeURIComponent(q)}${page === undefined ? '' : `&page=${page}`}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
 
-function adapter(results: BookResult[] = [book]): ShopAdapter & { calls: number } {
+function adapter(results: BookResult[] = [book], hasMore = false): ShopAdapter & { calls: number; pages: number[] } {
   const a = {
     id: 'ozone' as const,
     calls: 0,
-    async search() {
+    pages: [] as number[],
+    async search(_q: string, _signal: AbortSignal, page = 0) {
       a.calls++;
-      return results;
+      a.pages.push(page);
+      return { results, hasMore };
     },
   };
   return a;
@@ -50,6 +54,33 @@ describe('search handler', () => {
     expect(shop.calls).toBe(1);
   });
 
+  it('passes the page through, caches each page separately, and returns hasMore', async () => {
+    const shop = adapter([book], true);
+    const handler = createSearchHandler({ auth, adapters: [shop], signingSecret: SECRET, maxSearchesPerHour: 5 });
+    const first = (await (await handler(get('harry potter'))).json()) as SearchResponse;
+    expect(first.hasMore).toBe(true);
+    const second = (await (await handler(get('harry potter', 'good', '1'))).json()) as SearchResponse;
+    expect(second.results).toHaveLength(1);
+    await handler(get('harry potter', 'good', '1'));
+    expect(shop.pages).toEqual([0, 1]);
+  });
+
+  it('rejects bad page numbers and stops offering more after page 9', async () => {
+    const handler = createSearchHandler({ auth, adapters: [adapter([book], true)], signingSecret: SECRET, maxSearchesPerHour: 5 });
+    expect((await handler(get('дюн', 'good', '-1'))).status).toBe(400);
+    expect((await handler(get('дюн', 'good', '10'))).status).toBe(400);
+    expect((await handler(get('дюн', 'good', 'x'))).status).toBe(400);
+    const last = (await (await handler(get('дюн', 'good', '9'))).json()) as SearchResponse;
+    expect(last.hasMore).toBe(false);
+  });
+
+  it('does not count "Show more" pages toward the hourly limit', async () => {
+    const handler = createSearchHandler({ auth, adapters: [adapter([book], true)], signingSecret: SECRET, maxSearchesPerHour: 1 });
+    expect((await handler(get('one'))).status).toBe(200);
+    for (const p of ['1', '2', '3']) expect((await handler(get('one', 'good', p))).status).toBe(200);
+    expect((await handler(get('two'))).status).toBe(429);
+  });
+
   it('limits fresh searches per user per hour', async () => {
     const handler = createSearchHandler({ auth, adapters: [adapter()], signingSecret: SECRET, maxSearchesPerHour: 2 });
     expect((await handler(get('one'))).status).toBe(200);
@@ -67,7 +98,7 @@ describe('search handler', () => {
     };
     const handler = createSearchHandler({ auth, adapters: [failing], signingSecret: SECRET, maxSearchesPerHour: 5 });
     const body = (await (await handler(get('дюн'))).json()) as SearchResponse;
-    expect(body).toEqual({ results: [], failedShops: ['ozone'] });
+    expect(body).toEqual({ results: [], failedShops: ['ozone'], hasMore: false });
     await handler(get('дюн'));
     expect(failing.search).toHaveBeenCalledTimes(2);
   });

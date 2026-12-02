@@ -12,9 +12,8 @@ function toCents(value) {
 // shared/shops/ozone.ts
 var OZONE_SEARCH_PAGE = "https://www.ozone.bg/catalogsearch/result/?q=kniga";
 var CONFIG_TTL_MS = 24 * 60 * 60 * 1e3;
-var HITS_PER_PAGE = 24;
-var BOOKS_CATEGORY = "\u041A\u043D\u0438\u0433\u0438 \u0438 \u0443\u0447\u0435\u0431\u043D\u0438\u0446\u0438";
-var BOOK_ACCESSORIES = "\u041A\u043D\u0438\u0433\u0438 \u0438 \u0443\u0447\u0435\u0431\u043D\u0438\u0446\u0438 /// \u0410\u043A\u0441\u0435\u0441\u043E\u0430\u0440\u0438 \u0437\u0430 \u043A\u043D\u0438\u0433\u0438";
+var HITS_PER_PAGE = 30;
+var BOOK_FILTER = "attribute_set_id=12";
 var DEFAULT_OZONE_CONFIG = {
   appId: "0R5NN8QY7X",
   indexName: "ozoneBg_default",
@@ -44,7 +43,12 @@ var hitSchema = z.object({
   oz_books_author: z.optional(z.nullable(z.union([z.string(), z.array(z.string())]))),
   price: z.optional(z.nullable(z.object({ EUR: z.optional(z.object({ default: z.optional(z.number()) })) })))
 });
-var responseSchema = z.object({ hits: z.array(z.unknown()) });
+var responseSchema = z.object({ hits: z.array(z.unknown()), nbPages: z.optional(z.number()) });
+function looksLikeBook(raw) {
+  const r = raw;
+  const present = (v) => Array.isArray(v) ? v.length > 0 : typeof v === "string" && v.trim() !== "";
+  return present(r?.oz_books_author) || present(r?.oz_books_publisher);
+}
 var ENTITIES = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " ", "#39": "'" };
 function cleanText(value) {
   return value.replace(/&(amp|quot|apos|lt|gt|nbsp|#39);/g, (_, e) => ENTITIES[e] ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
@@ -112,14 +116,15 @@ function createOzoneAdapter(options = {}) {
     cached = { config, at: now() };
     return config;
   }
-  async function query(config, q, signal) {
+  async function query(config, q, page, filter, signal) {
     const params = new URLSearchParams({
       query: q,
+      page: String(page),
       hitsPerPage: String(HITS_PER_PAGE),
-      facetFilters: JSON.stringify([`categories.level0:${BOOKS_CATEGORY}`, `categories.level1:-${BOOK_ACCESSORIES}`]),
-      attributesToRetrieve: JSON.stringify(["name", "url", "image_url", "oz_books_author", "price"]),
+      attributesToRetrieve: JSON.stringify(["name", "url", "image_url", "oz_books_author", "oz_books_publisher", "price"]),
       attributesToHighlight: "[]"
     });
+    if (filter) params.set("filters", filter);
     const host = `${config.appId.toLowerCase()}-dsn.algolia.net`;
     return doFetch(`https://${host}/1/indexes/${encodeURIComponent(`${config.indexName}_products`)}/query`, {
       method: "POST",
@@ -132,28 +137,37 @@ function createOzoneAdapter(options = {}) {
       body: JSON.stringify({ params: params.toString() })
     });
   }
+  async function run(q, page, filter, signal) {
+    let config = await loadConfig(signal, false);
+    let res = await query(config, q, page, filter, signal);
+    if (res.status === 401 || res.status === 403 || res.status === 404) {
+      config = await loadConfig(signal, true);
+      res = await query(config, q, page, filter, signal);
+    }
+    if (!res.ok) throw new ShopUnavailableError(`Ozone search HTTP ${res.status}`);
+    const body = responseSchema.safeParse(await res.json());
+    if (!body.success) throw new ShopUnavailableError("Unexpected Ozone search response");
+    return { hits: body.data.hits, nbPages: body.data.nbPages ?? 0 };
+  }
   return {
     id: "ozone",
-    async search(q, signal) {
-      let config = await loadConfig(signal, false);
-      let res = await query(config, q, signal);
-      if (res.status === 401 || res.status === 403 || res.status === 404) {
-        config = await loadConfig(signal, true);
-        res = await query(config, q, signal);
+    async search(q, signal, page = 0) {
+      let { hits, nbPages } = await run(q, page, BOOK_FILTER, signal);
+      if (hits.length === 0 && page === 0) {
+        const all = await run(q, page, null, signal);
+        hits = all.hits.filter(looksLikeBook);
+        nbPages = hits.length > 0 ? 1 : 0;
       }
-      if (!res.ok) throw new ShopUnavailableError(`Ozone search HTTP ${res.status}`);
-      const body = responseSchema.safeParse(await res.json());
-      if (!body.success) throw new ShopUnavailableError("Unexpected Ozone search response");
       const seen = /* @__PURE__ */ new Set();
       const results = [];
-      for (const hit of body.data.hits) {
+      for (const hit of hits) {
         const book = mapOzoneHit(hit);
         if (book && !seen.has(book.url)) {
           seen.add(book.url);
           results.push(book);
         }
       }
-      return results;
+      return { results, hasMore: page + 1 < nbPages };
     }
   };
 }
@@ -189,16 +203,17 @@ async function signBook(book, secret, nowSeconds = Math.floor(Date.now() / 1e3))
 }
 
 // shared/shops/index.ts
-async function searchShops(adapters, query, timeoutMs) {
+async function searchShops(adapters, query, timeoutMs, page = 0) {
   const settled = await Promise.all(
     adapters.map(async (adapter) => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        return { id: adapter.id, ok: true, results: await adapter.search(query, controller.signal) };
+        const found = await adapter.search(query, controller.signal, page);
+        return { id: adapter.id, ok: true, ...found };
       } catch (error2) {
         console.warn(`[search] ${adapter.id} failed:`, error2 instanceof Error ? error2.message : error2);
-        return { id: adapter.id, ok: false, results: [] };
+        return { id: adapter.id, ok: false, results: [], hasMore: false };
       } finally {
         clearTimeout(timer);
       }
@@ -206,7 +221,8 @@ async function searchShops(adapters, query, timeoutMs) {
   );
   return {
     results: settled.flatMap((s) => s.results),
-    failedShops: settled.filter((s) => !s.ok).map((s) => s.id)
+    failedShops: settled.filter((s) => !s.ok).map((s) => s.id),
+    hasMore: settled.some((s) => s.hasMore)
   };
 }
 
@@ -238,28 +254,37 @@ function createSearchHandler(deps) {
     if (req.method !== "GET") return error("method_not_allowed", 405);
     const userId = await requireUser(req, deps.auth);
     if (!userId) return error("unauthorized", 401);
-    const q = (new URL(req.url).searchParams.get("q") ?? "").replace(/\s+/g, " ").trim();
+    const params = new URL(req.url).searchParams;
+    const q = (params.get("q") ?? "").replace(/\s+/g, " ").trim();
     if (q.length < 2 || q.length > 100) return error("invalid_query", 400);
-    const key = q.toLocaleLowerCase("bg");
+    const pageParam = params.get("page") ?? "0";
+    if (!/^\d$/.test(pageParam)) return error("invalid_page", 400);
+    const page = Number(pageParam);
+    const key = `${page}:${q.toLocaleLowerCase("bg")}`;
     let results;
+    let hasMore;
     let failedShops = [];
     const hit = cache.get(key);
     if (hit && now() - hit.at < CACHE_TTL_MS) {
       results = hit.results;
+      hasMore = hit.hasMore;
     } else {
-      const recent = (usage.get(userId) ?? []).filter((t) => now() - t < RATE_WINDOW_MS);
-      if (recent.length >= deps.maxSearchesPerHour) return error("rate_limited", 429);
-      recent.push(now());
-      usage.set(userId, recent);
-      const found = await searchShops(deps.adapters, q, SEARCH_TIMEOUT_MS);
+      if (page === 0) {
+        const recent = (usage.get(userId) ?? []).filter((t) => now() - t < RATE_WINDOW_MS);
+        if (recent.length >= deps.maxSearchesPerHour) return error("rate_limited", 429);
+        recent.push(now());
+        usage.set(userId, recent);
+      }
+      const found = await searchShops(deps.adapters, q, SEARCH_TIMEOUT_MS, page);
       results = found.results;
+      hasMore = found.hasMore && page < 9;
       failedShops = found.failedShops;
-      if (failedShops.length === 0) cache.set(key, { at: now(), results });
+      if (failedShops.length === 0) cache.set(key, { at: now(), results, hasMore });
       if (cache.size > 500) cache.delete(cache.keys().next().value);
     }
     const nowSeconds = Math.floor(now() / 1e3);
     const signed = await Promise.all(results.map((book) => signBook(book, deps.signingSecret, nowSeconds)));
-    const body = { results: signed, failedShops };
+    const body = { results: signed, failedShops, hasMore };
     return json(body);
   };
 }

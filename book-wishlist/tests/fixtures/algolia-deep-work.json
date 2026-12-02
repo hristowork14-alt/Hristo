@@ -1,0 +1,24 @@
+{
+ "hits": [
+  {
+   "name": "Deep Work",
+   "url": "https://www.ozone.bg/product/deep-work/",
+   "image_url": "//www.ozone.bg/media/catalog/product/cache/1/small_image/178x222/9df78eab33525d08d6e5fb8d27136e95/d/e/ec016103f7e007d27598e6b5d7599353/deep-work-20.jpg",
+   "oz_books_publisher": "Hachette UK",
+   "price": {
+    "EUR": {
+     "default": 20.5,
+     "default_formated": "20,50 €",
+     "special_from_date": 1776384000,
+     "special_to_date": false
+    }
+   },
+   "objectID": "980246"
+  }
+ ],
+ "nbHits": 1,
+ "page": 0,
+ "nbPages": 1,
+ "hitsPerPage": 30,
+ "query": "deep work"
+}
