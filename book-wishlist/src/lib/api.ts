@@ -34,8 +34,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-export function searchBooks(q: string, signal?: AbortSignal): Promise<SearchResponse> {
-  return call<SearchResponse>(`search?q=${encodeURIComponent(q)}`, { signal });
+export function searchBooks(q: string, page = 0, signal?: AbortSignal): Promise<SearchResponse> {
+  return call<SearchResponse>(`search?q=${encodeURIComponent(q)}&page=${page}`, { signal });
 }
 
 export function addBook(result: SignedBookResult): Promise<{ book: WishlistBook }> {

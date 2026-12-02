@@ -31,6 +31,8 @@ export interface SearchResponse {
   results: SignedBookResult[];
   /** Shops that failed to answer this time (the UI shows a notice). */
   failedShops: ShopId[];
+  /** Whether a next page of results exists ("Show more"). */
+  hasMore: boolean;
 }
 
 /** A row of public.wishlist_books as the browser reads it. */

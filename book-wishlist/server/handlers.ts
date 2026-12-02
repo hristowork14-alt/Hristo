@@ -51,7 +51,7 @@ export function createSearchHandler(deps: SearchDeps) {
   const now = deps.now ?? Date.now;
   // Both live in the memory of one function instance: good enough to stop accidental floods,
   // and identical searches within 10 minutes don't hit the shop again.
-  const cache = new Map<string, { at: number; results: BookResult[] }>();
+  const cache = new Map<string, { at: number; results: BookResult[]; hasMore: boolean }>();
   const usage = new Map<string, number[]>();
 
   return async (req: Request): Promise<Response> => {
@@ -59,31 +59,41 @@ export function createSearchHandler(deps: SearchDeps) {
     const userId = await requireUser(req, deps.auth);
     if (!userId) return error('unauthorized', 401);
 
-    const q = (new URL(req.url).searchParams.get('q') ?? '').replace(/\s+/g, ' ').trim();
+    const params = new URL(req.url).searchParams;
+    const q = (params.get('q') ?? '').replace(/\s+/g, ' ').trim();
     if (q.length < 2 || q.length > 100) return error('invalid_query', 400);
-    const key = q.toLocaleLowerCase('bg');
+    const pageParam = params.get('page') ?? '0';
+    if (!/^\d$/.test(pageParam)) return error('invalid_page', 400);
+    const page = Number(pageParam); // 0–9: up to 300 results per search
+    const key = `${page}:${q.toLocaleLowerCase('bg')}`;
 
     let results: BookResult[];
+    let hasMore: boolean;
     let failedShops: SearchResponse['failedShops'] = [];
     const hit = cache.get(key);
     if (hit && now() - hit.at < CACHE_TTL_MS) {
       results = hit.results;
+      hasMore = hit.hasMore;
     } else {
-      const recent = (usage.get(userId) ?? []).filter((t) => now() - t < RATE_WINDOW_MS);
-      if (recent.length >= deps.maxSearchesPerHour) return error('rate_limited', 429);
-      recent.push(now());
-      usage.set(userId, recent);
+      // Only new searches count toward the hourly limit; "Show more" pages don't.
+      if (page === 0) {
+        const recent = (usage.get(userId) ?? []).filter((t) => now() - t < RATE_WINDOW_MS);
+        if (recent.length >= deps.maxSearchesPerHour) return error('rate_limited', 429);
+        recent.push(now());
+        usage.set(userId, recent);
+      }
 
-      const found = await searchShops(deps.adapters, q, SEARCH_TIMEOUT_MS);
+      const found = await searchShops(deps.adapters, q, SEARCH_TIMEOUT_MS, page);
       results = found.results;
+      hasMore = found.hasMore && page < 9;
       failedShops = found.failedShops;
-      if (failedShops.length === 0) cache.set(key, { at: now(), results });
+      if (failedShops.length === 0) cache.set(key, { at: now(), results, hasMore });
       if (cache.size > 500) cache.delete(cache.keys().next().value!);
     }
 
     const nowSeconds = Math.floor(now() / 1000);
     const signed = await Promise.all(results.map((book) => signBook(book, deps.signingSecret, nowSeconds)));
-    const body: SearchResponse = { results: signed, failedShops };
+    const body: SearchResponse = { results: signed, failedShops, hasMore };
     return json(body);
   };
 }

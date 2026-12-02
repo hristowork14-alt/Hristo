@@ -10,7 +10,7 @@ var hitSchema = z.object({
   oz_books_author: z.optional(z.nullable(z.union([z.string(), z.array(z.string())]))),
   price: z.optional(z.nullable(z.object({ EUR: z.optional(z.object({ default: z.optional(z.number()) })) })))
 });
-var responseSchema = z.object({ hits: z.array(z.unknown()) });
+var responseSchema = z.object({ hits: z.array(z.unknown()), nbPages: z.optional(z.number()) });
 
 // server/handlers.ts
 import * as z2 from "npm:zod@4.6.7/mini";

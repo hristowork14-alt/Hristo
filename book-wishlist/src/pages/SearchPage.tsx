@@ -21,8 +21,12 @@ export function SearchPage() {
   const { t } = useT();
   const [query, setQuery] = useState('');
   const [searchState, setState] = useState<
-    { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; q: string; data: SearchResponse } | { kind: 'error'; key: MessageKey }
+    | { kind: 'idle' }
+    | { kind: 'loading' }
+    | { kind: 'done'; q: string; data: SearchResponse; page: number }
+    | { kind: 'error'; key: MessageKey }
   >({ kind: 'idle' });
+  const [loadingMore, setLoadingMore] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const trimmed = query.trim();
   // Fewer than 2 characters: nothing to show (derived, not stored).
@@ -37,8 +41,8 @@ export function SearchPage() {
     const timer = setTimeout(async () => {
       setState({ kind: 'loading' });
       try {
-        const data = await searchBooks(q, controller.signal);
-        setState({ kind: 'done', q, data });
+        const data = await searchBooks(q, 0, controller.signal);
+        setState({ kind: 'done', q, data, page: 0 });
       } catch (error) {
         if (controller.signal.aborted) return;
         const code = error instanceof ApiError ? error.code : '';
@@ -51,6 +55,28 @@ export function SearchPage() {
       controller.abort();
     };
   }, [trimmed]);
+
+  // "Show more": fetch the next page and append it (skipping anything already shown).
+  async function loadMore() {
+    if (searchState.kind !== 'done' || loadingMore) return;
+    const { q, page } = searchState;
+    setLoadingMore(true);
+    try {
+      const next = await searchBooks(q, page + 1);
+      setState((current) => {
+        if (current.kind !== 'done' || current.q !== q) return current;
+        const shown = new Set(current.data.results.map((r) => r.url));
+        const results = [...current.data.results, ...next.results.filter((r) => !shown.has(r.url))];
+        return { kind: 'done', q, page: page + 1, data: { ...next, results, hasMore: next.hasMore } };
+      });
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : '';
+      if (code === 'unauthorized') void signOut();
+      toast.error(t(errorKey[code] ?? 'searchError'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   return (
     <div>
@@ -89,6 +115,19 @@ export function SearchPage() {
                 <ResultCard key={result.url} result={result} />
               ))}
             </ul>
+            {state.data.hasMore && (
+              <div className="mt-8 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => void loadMore()}
+                  disabled={loadingMore}
+                  className="inline-flex items-center gap-2 rounded-md border border-line bg-card px-5 py-2.5 text-sm font-medium shadow-sm hover:bg-accent-soft disabled:opacity-60"
+                >
+                  {loadingMore && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                  {loadingMore ? t('searching') : t('showMore')}
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>

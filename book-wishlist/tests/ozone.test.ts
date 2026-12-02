@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  BOOK_FILTER,
   DEFAULT_OZONE_CONFIG,
+  HITS_PER_PAGE,
   ShopUnavailableError,
   createOzoneAdapter,
   mapOzoneHit,
@@ -93,22 +95,64 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+const deepWork = JSON.parse(fixture('algolia-deep-work.json')) as { hits: unknown[] };
+
+function algoliaParams(init?: RequestInit): URLSearchParams {
+  return new URLSearchParams((JSON.parse(String(init?.body)) as { params: string }).params);
+}
+
 describe('createOzoneAdapter', () => {
-  it('reads the config once, queries books only and maps the hits', async () => {
+  it('reads the config once, searches all books by product type, and maps the hits', async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const u = String(url);
       if (u.startsWith('https://www.ozone.bg/')) return new Response(page);
       expect(u).toBe('https://testapp123-dsn.algolia.net/1/indexes/ozoneBg_default_products/query');
-      const params = new URLSearchParams((JSON.parse(String(init?.body)) as { params: string }).params);
+      const params = algoliaParams(init);
       expect(params.get('query')).toBe('дюн');
-      expect(params.get('facetFilters')).toContain('categories.level0:Книги и учебници');
-      return jsonResponse(dune);
+      expect(params.get('filters')).toBe(BOOK_FILTER);
+      expect(params.get('facetFilters')).toBeNull(); // no category filter: uncategorised books count too
+      expect(params.get('page')).toBe('0');
+      expect(params.get('hitsPerPage')).toBe(String(HITS_PER_PAGE));
+      return jsonResponse({ ...dune, nbPages: 1 });
     });
     const adapter = createOzoneAdapter({ fetch: fetchMock as typeof fetch, config: null });
     const first = await adapter.search('дюн', new AbortController().signal);
     await adapter.search('дюн', new AbortController().signal);
-    expect(first).toHaveLength(dune.hits.length);
+    expect(first.results).toHaveLength(dune.hits.length);
+    expect(first.hasMore).toBe(false);
     expect(fetchMock.mock.calls.filter(([u]) => String(u).startsWith('https://www.ozone.bg/'))).toHaveLength(1);
+  });
+
+  it('finds books that have no category on Ozone (real "Deep Work" record)', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(deepWork));
+    const { results } = await createOzoneAdapter({ fetch: fetchMock as typeof fetch }).search('deep work', new AbortController().signal);
+    expect(results).toEqual([
+      expect.objectContaining({ title: 'Deep Work', url: 'https://www.ozone.bg/product/deep-work/', priceCents: 2050, currency: 'EUR' }),
+    ]);
+  });
+
+  it('asks for the requested page and reports whether more pages exist', async () => {
+    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      const p = Number(algoliaParams(init).get('page'));
+      return jsonResponse({ hits: p === 0 ? dune.hits : potter.hits, nbPages: 2 });
+    });
+    const adapter = createOzoneAdapter({ fetch: fetchMock as typeof fetch });
+    expect((await adapter.search('x', new AbortController().signal, 0)).hasMore).toBe(true);
+    const second = await adapter.search('x', new AbortController().signal, 1);
+    expect(second.hasMore).toBe(false);
+    expect(second.results.length).toBeGreaterThan(0);
+  });
+
+  it('falls back to an unfiltered search (books only) if the product-type filter finds nothing', async () => {
+    const mug = { name: 'Чаша Morello', url: 'https://www.ozone.bg/product/chasha/', price: null };
+    const book = { name: 'Some Book', url: 'https://www.ozone.bg/product/some-book/', oz_books_publisher: 'Vintage', price: null };
+    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) =>
+      algoliaParams(init).get('filters') ? jsonResponse({ hits: [], nbPages: 0 }) : jsonResponse({ hits: [mug, book], nbPages: 1 }),
+    );
+    const { results, hasMore } = await createOzoneAdapter({ fetch: fetchMock as typeof fetch }).search('x', new AbortController().signal);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(results.map((r) => r.title)).toEqual(['Some Book']);
+    expect(hasMore).toBe(false);
   });
 
   it('by default uses the built-in config and never loads the Ozone page', async () => {
@@ -118,7 +162,7 @@ describe('createOzoneAdapter', () => {
       return jsonResponse(dune);
     });
     const adapter = createOzoneAdapter({ fetch: fetchMock as typeof fetch });
-    expect(await adapter.search('дюн', new AbortController().signal)).toHaveLength(dune.hits.length);
+    expect((await adapter.search('дюн', new AbortController().signal)).results).toHaveLength(dune.hits.length);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -130,7 +174,7 @@ describe('createOzoneAdapter', () => {
       return algoliaCalls === 1 ? jsonResponse({ message: 'Invalid API key' }, 403) : jsonResponse(potter);
     });
     const adapter = createOzoneAdapter({ fetch: fetchMock as typeof fetch });
-    const results = await adapter.search('harry potter', new AbortController().signal);
+    const { results } = await adapter.search('harry potter', new AbortController().signal);
     expect(results.length).toBeGreaterThan(0);
     expect(fetchMock.mock.calls.filter(([u]) => String(u).startsWith('https://www.ozone.bg/'))).toHaveLength(1);
   });
