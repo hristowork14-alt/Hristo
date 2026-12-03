@@ -26,18 +26,25 @@ describe('booking conversation (Bulgarian)', () => {
         expect(r.data.free_times).toContain('15:00');
         return { text: 'Утре имаме свободно в 14:00, 15:00 и 16:00. Кой час ви е удобен?' };
       },
-      // turn 2
+      // turn 2: the first book call only proposes
       { tools: [{ name: 'book_appointment', input: { name: 'Петър', phone: '0888 123 456', service: haircut, slot: '2026-11-17 15:00' } }] },
       (req) => {
         const [r] = lastToolResults(req);
-        return { text: `Готово, Петър! Утре в 15:00 при ${r.data.barber}. Код: ${r.data.booking_code}` };
+        expect(r.data).toMatchObject({ needs_confirmation: true, stage: 'proposed', time: '15:00' });
+        return { text: 'Да ви запиша ли?' };
       },
+      // turn 3: the customer said "да" -> the same call books
+      { tools: [{ name: 'book_appointment', input: { name: 'Петър', phone: '0888 123 456', service: haircut, slot: '2026-11-17 15:00' } }] },
+      { text: 'Model text here is replaced by the code-written confirmation.' },
     ]);
 
     const t1 = await chat('Здравейте, искам да се подстригам утре следобед', fake.model);
     expect(t1.reply).toContain('15:00');
     const t2 = await chat('В 15:00. Казвам се Петър, 0888 123 456', fake.model);
-    expect(t2.reply).toMatch(/Готово, Петър! Утре в 15:00 при (Иван|Георги)\. Код: [A-Z2-9]{6}/);
+    expect(t2.reply).toMatch(/^Да ви запиша ли за Мъжко подстригване — вторник, 17 ноември \(утре\), 15:00 ч\. при (Иван|Георги), цена 15 EUR\? Напишете „да“/);
+    expect(await env.sql`select * from bookings`).toHaveLength(0); // nothing booked before "yes"
+    const t3 = await chat('Да', fake.model);
+    expect(t3.reply).toMatch(/^Готово, Петър! Записах ви за Мъжко подстригване — вторник, 17 ноември \(утре\), 15:00 ч\. при (Иван|Георги)\. Цена: 15 EUR\. Код на резервацията: [A-Z2-9]{6}\./);
     expect(fake.remaining()).toBe(0);
 
     // Turn two was sent the whole first turn, including the tool calls and results.
@@ -48,7 +55,7 @@ describe('booking conversation (Bulgarian)', () => {
     const [b] = await env.sql`select * from bookings`;
     expect(b).toMatchObject({ customer_name: 'Петър', customer_phone: '+359888123456', source: 'agent', conversation_id: t1.conversationId });
     const logged = await env.sql`select tool from tool_calls order by id`;
-    expect(logged.map((r) => r.tool)).toEqual(['get_services', 'check_availability', 'book_appointment']);
+    expect(logged.map((r) => r.tool)).toEqual(['get_services', 'check_availability', 'book_appointment', 'book_appointment']);
   });
 
   it('the request uses the configured model, low effort, the 5 tools and a fresh system prompt', async () => {
@@ -99,9 +106,16 @@ describe('reschedule', () => {
     const fake = scriptedModel([
       { tools: [{ name: 'check_availability', input: { service: svc.id, date: '2026-11-18' } }] },
       { tools: [{ name: 'cancel_or_reschedule', input: { booking_id: 'QWE234', phone: '0877 000 111', new_slot: '2026-11-18 17:00' } }] },
-      { text: 'Преместих часа ви за сряда в 17:00.' },
+      { text: 'Да го преместя ли?' },
+      { tools: [{ name: 'cancel_or_reschedule', input: { booking_id: 'QWE234', phone: '0877 000 111', new_slot: '2026-11-18 17:00' } }] },
+      { text: 'Преместих часа ви.' },
     ]);
-    await chat('Искам да преместя часа си QWE234 за сряда в 17:00, телефон 0877 000 111', fake.model);
+    const t1 = await chat('Искам да преместя часа си QWE234 за сряда в 17:00, телефон 0877 000 111', fake.model);
+    expect(t1.reply).toBe('Да преместя ли часа ви (QWE234) за сряда, 18 ноември, 17:00 ч.? Напишете „да“, за да потвърдя.');
+    const [before] = await env.sql`select starts_at from bookings where id = ${b.id}`;
+    expect(before.starts_at.toISOString()).toBe('2026-11-17T09:00:00.000Z'); // not moved yet
+    const t2 = await chat('да, благодаря', fake.model);
+    expect(t2.reply).toMatch(/^Готово! Часът ви е преместен за сряда, 18 ноември, 17:00 ч\. при Георги\. Кодът остава QWE234\./);
     const [after] = await env.sql`select starts_at from bookings where id = ${b.id}`;
     expect(after.starts_at.toISOString()).toBe('2026-11-18T15:00:00.000Z');
   });

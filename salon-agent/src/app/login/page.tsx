@@ -25,7 +25,7 @@ const ERRORS: Record<string, string> = {
   password_too_short: 'Паролата трябва да е поне 10 знака.',
   invalid_phone: 'Невалиден телефонен номер. Пример: 0888 123 456.',
   bad_join_code: 'Няма салон с този код. Проверете го при собственика.',
-  too_many_attempts: 'Твърде много опити от тази връзка. Опитайте пак след час.',
+  too_many_attempts: 'Твърде много регистрации от тази мрежа. Опитайте пак след малко.',
   too_many_pending: 'Този салон има много чакащи заявки. Помолете собственика да ги прегледа.',
   invalid_request: 'Проверете полетата — нещо липсва или е невалидно.',
 };
@@ -117,6 +117,9 @@ function Login() {
       if (role === 'client' && data.error === 'invalid_email') return setFieldErr({ email: 'Невалиден имейл. Пример: ime@gmail.com' });
       if (role === 'client' && data.error === 'invalid_phone') return setFieldErr({ phone: 'Невалиден телефонен номер за избраната държава.' });
       if (role === 'client' && data.error === 'password_too_short') return setFieldErr({ password: 'Паролата трябва да е поне 10 знака.' });
+      if (data.error === 'too_many_attempts' && data.retry_after_min) {
+        return setError(`Твърде много регистрации от тази мрежа. Опитайте пак след ${data.retry_after_min} мин.`);
+      }
       return setError(ERRORS[data.error] ?? 'Нещо се обърка. Опитайте отново.');
     }
     if (role === 'barber') {

@@ -112,7 +112,9 @@ describe('a full booking chat answered by Gemini', () => {
       tool('check_availability', { service: haircut, date: '2026-11-17' }, 'g1'),
       text('Утре имаме 15:00 и 16:00. Кое ви е удобно?'),
       tool('book_appointment', { name: 'Петър', phone: '0888 123 456', service: haircut, slot: '2026-11-17 15:00' }), // no id
-      text('Готово, Петър! Утре в 15:00.'),
+      text('Да ви запиша ли?'),
+      tool('book_appointment', { name: 'Петър', phone: '0888 123 456', service: haircut, slot: '2026-11-17 15:00' }),
+      text('Готово!'),
     ]);
     const t1 = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'g-1', text: 'Час утре следобед?', now: NOW });
     expect(t1.reply).toBe('Утре имаме 15:00 и 16:00. Кое ви е удобно?');
@@ -121,9 +123,11 @@ describe('a full booking chat answered by Gemini', () => {
     expect(calls[0].body.model).toBe('gemini-3.8-flash');
 
     const t2 = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'g-1', text: 'В 15:00, Петър, 0888 123 456', now: NOW });
-    expect(t2.reply).toBe('Готово, Петър! Утре в 15:00.');
+    expect(t2.reply).toMatch(/^Да ви запиша ли за Мъжко подстригване — вторник, 17 ноември \(утре\), 15:00 ч\./);
     // Turn two replayed the whole first turn (stored in the usual format).
     expect(calls[2].body.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'assistant', 'user']);
+    const t3 = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'g-1', text: 'да', now: NOW });
+    expect(t3.reply).toMatch(/^Готово, Петър! Записах ви/);
     const [b] = await env.sql`select customer_phone, to_char(starts_at at time zone 'Europe/Sofia', 'HH24:MI') as t from bookings`;
     expect(b).toEqual({ customer_phone: '+359888123456', t: '15:00' });
   });

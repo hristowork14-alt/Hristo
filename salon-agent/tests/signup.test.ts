@@ -45,19 +45,19 @@ describe('owner sign-up', () => {
     expect((await (await servicesGET(as('new@owner.com'))).json()).services).toEqual([]); // not the demo salon's
   });
 
-  it('refuses a taken email, a short password and too many attempts from one IP', async () => {
+  it('refuses a taken email, a short password and too many accounts from one IP', async () => {
     expect((await signup({ kind: 'owner', email: 'owner@example.com', password: 'x', salonName: 'A Salon' })).status).toBe(400);
     await env.sql`select private.create_login('taken@example.com', 'whatever-password')`;
     const taken = await signup({ kind: 'owner', email: 'taken@example.com', password: 'a-good-password', salonName: 'A Salon' });
     expect(taken.status).toBe(409);
     expect((await taken.json()).error).toBe('email_taken');
-    // 5 per hour per IP; the 6th is refused.
+    // 10 new accounts per hour per IP; the 11th is refused.
     const statuses = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 11; i++) {
       statuses.push((await signup({ kind: 'owner', email: `spam${i}@example.com`, password: 'a-good-password', salonName: 'Spam' }, '6.6.6.6')).status);
     }
-    expect(statuses.slice(0, 5).every((s) => s === 200)).toBe(true);
-    expect(statuses[5]).toBe(429);
+    expect(statuses.slice(0, 10).every((s) => s === 200)).toBe(true);
+    expect(statuses[10]).toBe(429);
   });
 
   it('a new owner can add barbers, which the booking tools then use', async () => {
@@ -119,5 +119,41 @@ describe('staff join requests', () => {
     expect(await res.json()).toMatchObject({ ok: true, pending: true });
     expect((await (await overviewGET(as('existing@example.com'))).json()).error).toBe('pending_approval');
     expect((await joinPOST(new Request('http://x', { method: 'POST', body: '{}' }))).status).toBe(401);
+  });
+});
+
+describe('sign-up limits (live problem: a barber blocked after normal testing)', () => {
+  const cf = (body: object, ip: string | null) =>
+    signupPOST(new Request('http://x/api/signup', { method: 'POST', headers: ip ? { 'cf-connecting-ip': ip } : {}, body: JSON.stringify(body) }));
+  const owner = (n: number) => ({ kind: 'owner', email: `o${n}@example.com`, password: 'a-good-password', salonName: `Салон ${n}` });
+
+  it('owner + clients + wrong join codes from one network: the barber can still sign up', async () => {
+    const ip = '203.0.113.7';
+    expect((await cf(owner(1), ip)).status).toBe(200);
+    for (let i = 0; i < 3; i++) {
+      expect((await cf({ kind: 'client', email: `c${i}@example.com`, password: 'a-good-password', name: 'Иван', phone: '0888123456' }, ip)).status).toBe(200);
+    }
+    for (let i = 0; i < 4; i++) expect((await cf({ kind: 'staff', email: 'barber@example.com', password: 'a-good-password', joinCode: 'ZZZZZZ' }, ip)).status).toBe(404);
+    const ok = await cf({ kind: 'staff', email: 'barber@example.com', password: 'a-good-password', joinCode: await joinCode() }, ip);
+    expect(ok.status).toBe(200);
+  });
+
+  it('the 11th account from one network within an hour waits, and is told how long', async () => {
+    for (let i = 0; i < 10; i++) expect((await cf(owner(i), '198.51.100.1')).status).toBe(200);
+    const res = await cf(owner(99), '198.51.100.1');
+    expect(res.status).toBe(429);
+    const body = await res.json();
+    expect(body.error).toBe('too_many_attempts');
+    expect(body.retry_after_min).toBeGreaterThan(50);
+    expect((await cf(owner(100), '198.51.100.2')).status).toBe(200); // another network is fine
+  });
+
+  it('no IP header is not one shared bucket for everybody', async () => {
+    for (let i = 0; i < 12; i++) expect((await cf(owner(i), null)).status).toBe(200);
+  });
+
+  it('one email can be tried 5 times an hour', async () => {
+    for (let i = 0; i < 5; i++) await cf({ kind: 'staff', email: 'x@example.com', password: 'a-good-password', joinCode: 'ZZZZZZ' }, `192.0.2.${i}`);
+    expect((await cf({ kind: 'staff', email: 'x@example.com', password: 'a-good-password', joinCode: 'ZZZZZZ' }, '192.0.2.99')).status).toBe(429);
   });
 });

@@ -24,6 +24,6 @@ export async function POST(req: Request) {
     : client.success
       ? await createClientSignup(client.data, ip)
       : await requestStaffAccess(staff.data!, ip);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return NextResponse.json({ error: result.error, retry_after_min: result.retryAfterMin }, { status: result.status });
   return NextResponse.json(result);
 }

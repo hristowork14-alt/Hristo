@@ -18,7 +18,9 @@ export async function overview(salon: Salon, date: string | null, now = new Date
 
   const bookings = await sql`
     select b.id, b.code, b.customer_name, b.customer_phone, b.starts_at, b.ends_at, b.price, b.status, b.source,
-           s.name_bg as service, st.name as barber, b.conversation_id
+           coalesce((select string_agg(x.name_bg, ' + ' order by array_position(b.service_ids, x.id))
+                     from services x where x.id = any(b.service_ids)), s.name_bg) as service,
+           st.name as barber, b.conversation_id
     from bookings b join services s on s.id = b.service_id join staff st on st.id = b.staff_id
     where b.salon_id = ${salon.id}
       and b.starts_at >= ${fromLocal(day, '00:00', tz)} and b.starts_at < ${fromLocal(addDays(day, 1), '00:00', tz)}

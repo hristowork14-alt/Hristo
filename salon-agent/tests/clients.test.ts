@@ -56,18 +56,22 @@ describe('chat with a logged-in client', () => {
     await signup({ kind: 'client', name: 'Петър Петров', phone: '0888 123 456', email: 'petar@mail.bg', password: 'petar-password' });
     const fake = scriptedModel([
       { tools: [{ name: 'book_appointment', input: { service: env.svc('Мъжко подстригване').id, slot: '2026-11-17 15:00' } }] },
-      (req) => ({ text: `Записах ви! Код ${lastToolResults(req)[0].data.booking_code}` }),
+      (req) => ({ text: `Да ви запиша ли? ${lastToolResults(req)[0].data.needs_confirmation}` }),
+      { tools: [{ name: 'book_appointment', input: { service: env.svc('Мъжко подстригване').id, slot: '2026-11-17 15:00' } }] },
+      { text: 'ok' },
     ]);
-    const [client] = await env.sql`select auth_user_id, name, phone from clients`;
-    const out = await handleChat({
-      salonId: env.salon.id, channel: 'web', externalId: `client-${client.auth_user_id}`, text: 'Утре в 15', now: NOW,
-      model: fake.model, customer: { name: client.name, phone: client.phone },
+    const [client] = await env.sql`select id, auth_user_id, name, phone from clients`;
+    const say = (text: string) => handleChat({
+      salonId: env.salon.id, channel: 'web', externalId: `client-${client.auth_user_id}`, text, now: NOW,
+      model: fake.model, customer: { name: client.name, phone: client.phone }, clientId: client.id,
     });
-    expect(out.reply).toMatch(/Записах ви! Код [A-Z2-9]{6}/);
+    expect((await say('Утре в 15')).reply).toMatch(/^Да ви запиша ли за Мъжко подстригване/);
+    const out = await say('да');
+    expect(out.reply).toMatch(/^Готово, Петър! .* Код на резервацията: [A-Z2-9]{6}\./);
     expect(fake.requests[0].system).toContain('Name: Петър Петров');
     expect(fake.requests[0].system).toContain('Phone: +359888123456');
-    const [b] = await env.sql`select customer_name, customer_phone from bookings`;
-    expect(b).toEqual({ customer_name: 'Петър Петров', customer_phone: '+359888123456' });
+    const [b] = await env.sql`select customer_name, customer_phone, client_id from bookings`;
+    expect(b).toEqual({ customer_name: 'Петър Петров', customer_phone: '+359888123456', client_id: client.id });
   });
 
   it('POST /api/chat with a client token uses the client conversation and details', async () => {

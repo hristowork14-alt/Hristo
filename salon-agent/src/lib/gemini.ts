@@ -136,7 +136,8 @@ export const callGemini: ModelCall = async (params) => {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error('GEMINI_API_KEY is not set');
   const { messages, tools } = toOpenAI(params);
-  const body: Record<string, unknown> = { model: geminiModel(), messages, max_tokens: 2048 };
+  // Low temperature: a receptionist should be consistent, not creative.
+  const body: Record<string, unknown> = { model: geminiModel(), messages, max_tokens: 1024, temperature: params.temperature ?? 0.3 };
   if (tools.length) body.tools = tools;
   if (process.env.GEMINI_REASONING_EFFORT) body.reasoning_effort = process.env.GEMINI_REASONING_EFFORT;
   const res = await fetch(`${BASE}/chat/completions`, {
@@ -176,13 +177,17 @@ export function normalizeWorkersAi(raw: unknown): Parameters<typeof fromOpenAI>[
   };
 }
 
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`timeout after ${ms} ms`)), ms))]);
+}
+
 /** Same signature as callClaude. Uses the Workers AI binding on Cloudflare, else the REST API. */
 export const callWorkersAI: ModelCall = async (params) => {
   const { messages, tools } = toOpenAI(params);
   const hint = languageHint(messages);
   if (hint) messages.push(hint);
   const model = workersAiModel();
-  const input: Record<string, unknown> = { messages, max_tokens: 2048 };
+  const input: Record<string, unknown> = { messages, max_tokens: 1024, temperature: params.temperature ?? 0.3 };
   if (tools.length) input.tools = tools;
   // Short chat replies don't need step-by-step reasoning; switching it off makes each step
   // ~1 s instead of ~20 s. (gpt-oss models use reasoning_effort; others a chat-template switch.)
@@ -194,7 +199,7 @@ export const callWorkersAI: ModelCall = async (params) => {
   const binding = cfAi();
   let raw: unknown;
   if (binding) {
-    raw = await binding.run(model, input); // throws on errors, incl. the daily free limit
+    raw = await withTimeout(binding.run(model, input), 45_000); // throws on errors, incl. the daily free limit
   } else {
     const account = process.env.CLOUDFLARE_ACCOUNT_ID;
     if (!account) throw new Error('Workers AI: no AI binding and CLOUDFLARE_ACCOUNT_ID is not set');

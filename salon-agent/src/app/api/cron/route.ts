@@ -17,5 +17,7 @@ export async function GET(req: Request) {
   const sql = getSql();
   const followups = await sendFollowups(sql);
   const reminders = await sendReminders(sql);
+  // Sign-up attempts are only needed for the hourly limits; keep a week for debugging.
+  await sql`delete from signup_attempts where created_at < now() - interval '7 days'`;
   return NextResponse.json({ followups, reminders });
 }

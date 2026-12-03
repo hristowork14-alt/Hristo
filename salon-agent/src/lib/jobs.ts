@@ -86,7 +86,11 @@ export async function sendReminders(sql: Sql, now = new Date()) {
   // than 24 hours before their start — no "reminder" right after someone just booked.
   const due = await sql`
     select b.id, b.code, b.starts_at, b.conversation_id, st.name as barber,
-           sv.name_bg, sv.name_en, sa.name as salon_name, sa.address, sa.timezone,
+           coalesce((select string_agg(x.name_bg, ' + ' order by array_position(b.service_ids, x.id))
+                     from services x where x.id = any(b.service_ids)), sv.name_bg) as name_bg,
+           coalesce((select string_agg(x.name_en, ' + ' order by array_position(b.service_ids, x.id))
+                     from services x where x.id = any(b.service_ids)), sv.name_en) as name_en,
+           sa.name as salon_name, sa.address, sa.timezone,
            c.channel, c.external_id
     from bookings b
     join services sv on sv.id = b.service_id
