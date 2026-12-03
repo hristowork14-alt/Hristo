@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bearerToken, createAddBookHandler, createSearchHandler, type Auth, type WishlistStore } from '../server/handlers';
+import { createAddBookHandler, createSearchHandler, type Auth, type WishlistStore } from '../server/handlers';
 import type { ShopAdapter } from '../shared/shops/types';
 import type { BookResult, SearchResponse, SignedBookResult, WishlistBook } from '../shared/types';
 
@@ -13,7 +13,8 @@ const book: BookResult = {
   priceCents: 1725,
   currency: 'EUR',
 };
-const auth: Auth = { userIdFromRequest: async (req) => (bearerToken(req) === 'good' ? 'user-1' : null) };
+// Test auth: a request is signed in as user-1 when it carries `Authorization: Bearer good`.
+const auth: Auth = { userIdFromRequest: async (req) => (req.headers.get('authorization') === 'Bearer good' ? 'user-1' : null) };
 const get = (q: string, token = 'good', page?: string) =>
   new Request(`https://x.test/functions/v1/search?q=${encodeURIComponent(q)}${page === undefined ? '' : `&page=${page}`}`, {
     headers: { Authorization: `Bearer ${token}` },
