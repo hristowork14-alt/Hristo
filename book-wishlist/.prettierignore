@@ -1,8 +1,5 @@
 dist
 node_modules
-.netlify
 package-lock.json
 tests/fixtures
-tests/fixtures
-supabase/functions
 api

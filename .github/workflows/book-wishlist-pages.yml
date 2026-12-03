@@ -1,65 +1,69 @@
-# LEGACY copy of the Book Wishlist on GitHub Pages (https://hristowork14-alt.github.io/Hristo/),
-# backed by the old Supabase project. The live app is now on Vercel + Neon (see book-wishlist/README.md).
+# One-time "moved" notice for the old GitHub Pages copy of the Book Wishlist
+# (https://hristowork14-alt.github.io/Hristo/). The app now lives on Vercel:
+# https://book-wishlist-hristo3.vercel.app
 #
-# This workflow no longer runs on push. It always rebuilds the last Supabase-based version
-# (commit 9b7db16), so running it by hand (Actions → Run workflow) can't break that copy.
-# To retire it: delete this file and switch Pages off in Settings → Pages.
+# Publishes a tiny site that forwards every old link to the new address, plus a sw.js that
+# removes the old app's service worker (and its cache) from phones that installed it.
+# Run once by hand (Actions → Run workflow). Afterwards this file can be deleted, and Pages
+# switched off in Settings → Pages.
 
-name: Book Wishlist → GitHub Pages
+name: Book Wishlist → GitHub Pages (moved notice)
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: book-wishlist-pages
-  cancel-in-progress: true
-
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: book-wishlist
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 9b7db16942f5d47497c76767b8cb4cae329a650d
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: book-wishlist/package-lock.json
-
-      - run: npm ci
-
-      - name: Test
-        run: npm test
-
-      - name: Build
-        run: npm run build
-        env:
-          VITE_BASE: /Hristo/
-          # Both values are public (they end up in the browser bundle); data is protected by
-          # Row Level Security in Supabase.
-          VITE_SUPABASE_URL: https://ecuvycfkrehusdekkggr.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Byspo8y-spli-7yUgi8s-w_-rxlMs11
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: book-wishlist/dist
-
   deploy:
-    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Write the redirect site
+        run: |
+          mkdir site
+          cat > site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="bg">
+            <head>
+              <meta charset="utf-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1" />
+              <title>Книжен списък се премести</title>
+              <meta http-equiv="refresh" content="0; url=https://book-wishlist-hristo3.vercel.app/" />
+              <script>
+                // Keep the page the visitor wanted (e.g. /Hristo/search → /search).
+                var path = location.pathname.replace(/^\/Hristo/, '') || '/';
+                location.replace('https://book-wishlist-hristo3.vercel.app' + path);
+              </script>
+            </head>
+            <body style="font-family: system-ui, sans-serif; padding: 2rem">
+              <p>Книжен списък се премести на <a href="https://book-wishlist-hristo3.vercel.app/">book-wishlist-hristo3.vercel.app</a>.</p>
+              <p>Book Wishlist has moved to <a href="https://book-wishlist-hristo3.vercel.app/">book-wishlist-hristo3.vercel.app</a>.</p>
+            </body>
+          </html>
+          HTML
+          cp site/index.html site/404.html
+          cat > site/sw.js <<'JS'
+          // Replaces the old app's service worker: clears its caches, unregisters, reloads open tabs.
+          self.addEventListener('install', () => self.skipWaiting());
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(
+              (async () => {
+                for (const key of await caches.keys()) await caches.delete(key);
+                await self.registration.unregister();
+                for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url);
+              })(),
+            );
+          });
+          JS
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
       - id: deployment
         uses: actions/deploy-pages@v4

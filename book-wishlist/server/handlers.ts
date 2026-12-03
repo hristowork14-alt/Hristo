@@ -1,6 +1,5 @@
-// Request handlers, written against small interfaces so tests can run them without a database or
-// the internet. Used by the Vercel functions (api/, cookie sessions + Neon) and by the legacy
-// Supabase Edge Functions (Bearer tokens).
+// Search and add-book handlers, written against small interfaces so tests can run them without a
+// database or the internet. Wired up for Vercel + Neon in server/vercel.ts.
 
 import * as z from 'zod/mini';
 import { signBook, verifyBook } from '../shared/signing';
@@ -13,13 +12,8 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 
 export interface Auth {
-  /** Returns the signed-in user's id for this request (session cookie or Bearer token), or null. */
+  /** Returns the signed-in user's id for this request (from the session cookie), or null. */
   userIdFromRequest(req: Request): Promise<string | null>;
-}
-
-/** The token from an `Authorization: Bearer …` header, if any. */
-export function bearerToken(req: Request): string | null {
-  return /^Bearer (.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1] ?? null;
 }
 
 export interface WishlistStore {
@@ -156,49 +150,6 @@ export function createAddBookHandler(deps: AddBookDeps) {
   };
 }
 
-// ── Sign-up ─────────────────────────────────────────────────────────────────
-// Creates an already-confirmed email + password account, so no confirmation email is sent and the
-// shared Supabase project's "Confirm email" setting (used by other apps) stays unchanged.
-
-export interface UserAdmin {
-  /** Creates a confirmed user. Returns 'created', or 'taken' if the email is already registered. */
-  createConfirmedUser(email: string, password: string): Promise<'created' | 'taken'>;
-}
-
+// Password length limits for sign-up (bcrypt only uses the first 72 bytes).
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 72;
-const SIGNUPS_PER_IP_PER_HOUR = 10;
-
-export interface SignUpDeps {
-  admin: UserAdmin;
-  now?: () => number;
-}
-
-export function createSignUpHandler(deps: SignUpDeps) {
-  const now = deps.now ?? Date.now;
-  const attempts = new Map<string, number[]>();
-
-  return async (req: Request): Promise<Response> => {
-    if (req.method !== 'POST') return error('method_not_allowed', 405);
-    let body: { email?: unknown; password?: unknown };
-    try {
-      body = (await req.json()) as typeof body;
-    } catch {
-      return error('invalid_body', 400);
-    }
-    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
-    const password = typeof body?.password === 'string' ? body.password : '';
-    if (email.length > 254 || !z.email().safeParse(email).success) return error('invalid_email', 400);
-    if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) return error('invalid_password', 400);
-
-    const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0]!.trim() || 'unknown';
-    const recent = (attempts.get(ip) ?? []).filter((t) => now() - t < RATE_WINDOW_MS);
-    if (recent.length >= SIGNUPS_PER_IP_PER_HOUR) return error('rate_limited', 429);
-    recent.push(now());
-    attempts.set(ip, recent);
-
-    const result = await deps.admin.createConfirmedUser(email, password);
-    if (result === 'taken') return error('email_taken', 409);
-    return json({ ok: true }, 201);
-  };
-}
