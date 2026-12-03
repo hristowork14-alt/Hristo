@@ -180,6 +180,17 @@ describe('replies a customer must never see', () => {
     expect(checkReply('Sure, Friday works.', { customerText: 'Петък става ли?' })).toEqual([]); // short: no language check
   });
 
+  it('checkReply catches broken words (live QA, 3 December)', () => {
+    const live = '11:00 е свободно в понедел понеделник (7 December ). Иска това да присъедин м за пр ?\n11:00 е свободно в понеделник, 7 декември. Искате ли да премествам детското подстригване от 10:00 на 11:00? Напишете „да“, за да потвърдите.';
+    expect(checkReply(live, { customerText: 'Може ли детското подстригване да е в 11 вместо в 10?' })).toEqual(
+      expect.arrayContaining(['broken_words', 'mixed_language']),
+    );
+    // Normal Bulgarian with short words passes.
+    const ok = 'Да, в понеделник, 7 декември, от 11:00 ч. е свободно. Да ви го запазя ли? Цената е 15 EUR, а ще ви чака Мартин.';
+    expect(checkReply(ok, { customerText: 'понеделник в 11?' })).toEqual([]);
+    expect(checkReply('Готово, QA! Записах ви за Детско подстригване — понеделник, 7 декември, 10:00 ч. при Adonis. Цена: 15 EUR. Код на резервацията: L8DMHP. Запазете го за промени.', { customerText: 'да' })).toEqual([]);
+  });
+
   it('a garbled reply is retried once; the clean retry is shown', async () => {
     const fake = scriptedModel([{ text: GARBLED }, { text: 'Извинете! С какво мога да помогна?' }]);
     const out = await chat('здравейте', fake.model);

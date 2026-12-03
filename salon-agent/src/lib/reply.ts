@@ -15,6 +15,13 @@ const META = /(?<![\p{L}])(?:the assistant|the user|as an ai|need to|we need|we 
 // Allowed: Latin, Cyrillic, digits, whitespace, common punctuation and symbols, emoji.
 const FOREIGN = /[^\p{Script=Latin}\p{Script=Cyrillic}\p{N}\s\p{P}\p{S}\p{Extended_Pictographic}‍️]/u;
 
+// Real Bulgarian words of one or two letters (anything else that short is a broken word).
+const BG_SHORT = new Set([
+  'а', 'в', 'е', 'и', 'к', 'о', 'с', 'у', 'я', 'от', 'бе', 'ум', 'юг', 'як', 'ах', 'аз', 'ви', 'во', 'го', 'да', 'до', 'ей', 'за', 'и', 'из', 'им', 'ли', 'ми',
+  'му', 'на', 'не', 'ни', 'но', 'ох', 'по', 'се', 'си', 'со', 'съ', 'те', 'ти', 'то', 'ту', 'ще', 'че', 'ги', 'ни', 'ок', 'ча',
+  'ч', 'мин', 'лв', 'бр', 'ул', 'гр', 'тя', 'той', 'ох', 'ай', 'де', 'ей', 'ле', 'ма',
+]);
+
 /** Problems with the reply; empty list = fine to show. */
 export function checkReply(text: string, ctx: ReplyContext): string[] {
   const problems: string[] = [];
@@ -27,6 +34,18 @@ export function checkReply(text: string, ctx: ReplyContext): string[] {
   if (/(?:\.{3,}|…|\*{3,})(?:\s*(?:\.{3,}|…|\*{3,})){3,}/.test(t)) problems.push('junk_lines');
   if (FOREIGN.test(t)) problems.push('foreign_script');
   if (META.test(t)) problems.push('meta_talk');
+  // Broken words, as in "в понедел понеделник (7 December ). Иска това да присъедин м за пр ?"
+  const words = t.toLowerCase().match(/\p{L}+/gu) ?? [];
+  // A word cut off and then written again in full: "понедел понеделник".
+  if (words.some((w, i) => w.length >= 4 && words[i + 1]?.length > w.length && words[i + 1].startsWith(w))) problems.push('broken_words');
+  // Bulgarian one- and two-letter fragments that are not real words ("м", "пр").
+  const odd = words.filter((w) => /^[а-я]{1,2}$/.test(w) && !BG_SHORT.has(w));
+  if (odd.length >= 2) problems.push('broken_words');
+  // English month or weekday names inside a (mostly Cyrillic) Bulgarian reply.
+  const cyrShare = (t.match(/[Ѐ-ӿ]/g) ?? []).length / Math.max(1, (t.match(/\p{L}/gu) ?? []).length);
+  if (langOf(ctx.customerText) === 'bg' && cyrShare > 0.5 && /(?<![\p{L}])(?:january|february|march|april|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?![\p{L}])/iu.test(t)) {
+    problems.push('mixed_language');
+  }
   // Wrong language: a Bulgarian customer gets a mostly-English answer, or the other way round.
   const want = langOf(ctx.customerText);
   const letters = (t.match(/\p{L}/gu) ?? []).length;
