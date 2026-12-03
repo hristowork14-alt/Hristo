@@ -1,0 +1,19 @@
+# Netlify build for SalonAgent (this folder is the site's base directory).
+# Next.js is detected automatically (OpenNext adapter); functions in netlify/functions
+# (the 15-minute scheduled jobs) are deployed alongside it.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  # postgres.js is a plain Node library; keep it out of the bundle.
+  external_node_modules = ["postgres"]
+
+# Next.js runtime (OpenNext adapter). Normally auto-detected; declared explicitly because
+# uploads made through the API/CLI don't always run framework detection.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

@@ -1,0 +1,25 @@
+// Cloudflare Workers config for SalonAgent (built with @opennextjs/cloudflare).
+// Deploy: npm run cf:deploy   (needs CLOUDFLARE_API_TOKEN; secrets are set with `wrangler secret put`)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "salonagent",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Static files are embedded in the Worker (cloudflare/embed-assets.mjs), so no "assets" upload.
+  // Follow-ups and 24h reminders every 15 minutes (free on Cloudflare). See cloudflare/worker.ts.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "observability": { "enabled": true },
+  // Workers AI (free daily allowance, no API key): the chat model when no Claude/Gemini key is set.
+  "ai": { "binding": "AI" },
+  // Non-secret settings. Secrets (DATABASE_URL, CRON_SECRET, AI keys) live in `wrangler secret`.
+  "vars": {
+    "DEFAULT_SALON_SLUG": "demo-barber",
+    "CLIENT_SALON_SLUG": "adonis-barbershop-0emr",
+    // AI order: Claude (if a key is set) -> Gemini free tier (if GEMINI_API_KEY secret is set) -> Workers AI.
+    "AI_PROVIDERS": "claude,gemini,workers-ai",
+    "WORKERS_AI_MODEL": "@cf/openai/gpt-oss-120b"
+  }
+}
