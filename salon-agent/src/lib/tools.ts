@@ -56,7 +56,7 @@ export const TOOL_DEFINITIONS: Anthropic.Beta.BetaTool[] = [
     input_schema: {
       type: 'object',
       properties: {
-        services: { type: 'array', items: { type: 'string' }, description: 'Service ids from get_services (one or more). Use ["any"] if the salon has no services listed yet' },
+        services: { type: 'array', items: { type: 'string' }, description: 'Service ids from get_services (one or more). Use ["any"] if the customer has not chosen a service yet or the salon has no services listed yet' },
         date: { type: 'string', description: 'Date in YYYY-MM-DD format, salon local time. Take it from the calendar in your instructions' },
         from_time: { type: 'string', description: 'Optional: earliest start time HH:MM (e.g. "08:00" for "сутринта")' },
         to_time: { type: 'string', description: 'Optional: latest start time HH:MM' },
@@ -216,7 +216,13 @@ const HANDLERS: { [N in ToolName]: Handler<N> } = {
     const ready = await bookingReady(ctx);
     // A salon still setting up (no services or no staff yet): free times come from the
     // opening hours alone, so the assistant can still answer "when are you free?".
-    const svc = ready ? resolveServices(await listServices(ctx.salon.id), services ?? (service ? [service] : [])) : setupSlot(ctx);
+    // The customer hasn't picked a service yet ("Петък 19?"): show times for the shortest
+    // service, so the assistant can answer at once and ask for the service afterwards.
+    const asked = services ?? (service ? [service] : []);
+    const notChosen = ready && (asked.length === 0 || asked.every((s) => s === 'any'));
+    const all = ready ? await listServices(ctx.salon.id) : [];
+    const shortest = [...all].sort((a, b) => a.duration_min - b.duration_min)[0];
+    const svc = !ready ? setupSlot(ctx) : resolveServices(all, notChosen ? [shortest.id] : asked);
     if (!svc) return fail('unknown_service', { hint: 'Call get_services and pass service ids' });
     const mismatch = dateGuard(date, ctx);
     if (mismatch) return mismatch;
@@ -244,6 +250,11 @@ const HANDLERS: { [N in ToolName]: Handler<N> } = {
     }
     if (wanted.exact) result.customer_asked_for = wanted.exact;
     if (!ready) Object.assign(result, NOT_READY);
+    if (notChosen) {
+      result.service = null;
+      result.service_not_chosen = true;
+      result.hint = `Times are for a ${svc.duration_min}-minute service. Tell the customer the free times, then ask which service they want before booking (longer services may need a later check).`;
+    }
     if (day.slots.length === 0) {
       // Help the agent offer an alternative instead of a dead end.
       result.next_available = await nextAvailableDays(ctx, svc, date, 3);

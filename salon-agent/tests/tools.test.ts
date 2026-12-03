@@ -71,6 +71,15 @@ describe('get_services / check_availability', () => {
     expect((await runTool('check_availability', { service: 'маникюр', date: '2026-11-17' }, ctx)).data.error).toBe('unknown_service');
     expect((await runTool('check_availability', { service: 'брада', date: '2026-11-17' }, ctx)).ok).toBe(true);
   });
+
+  it('answers "when are you free?" before a service is chosen ("Петък 19?")', async () => {
+    const r = await runTool('check_availability', { services: ['any'], date: '2026-11-17', from_time: '19:00', to_time: '19:00' }, ctx);
+    expect(r.ok).toBe(true);
+    expect(r.data.service_not_chosen).toBe(true);
+    expect(r.data.service).toBeNull();
+    expect(r.data.free_times).toEqual([]); // 19:00 is after the last slot
+    expect((r.data.other_free_times_that_day as string[]).length).toBeGreaterThan(0);
+  });
 });
 
 describe('book_appointment', () => {
