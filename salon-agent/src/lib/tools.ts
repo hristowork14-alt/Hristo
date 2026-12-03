@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { computeSlots, type Busy } from './availability';
 import type { Sql } from './db';
 import { findService, listHours, listServices, listStaff, type Salon, type Service } from './salon';
-import { labels, parseDayRefs, parseTimeRef } from './dates';
+import { BG_MONTHS, EN_MONTHS, labels, parseDayRefs, parseTimeRef } from './dates';
 import { addDays, BG_WEEKDAYS, EN_WEEKDAYS, fromLocal, timeToMinutes, toLocal, weekdayOf } from './time';
 
 /** A logged-in client: their details fill in name/phone in the booking tools. */
@@ -299,7 +299,8 @@ const HANDLERS: { [N in ToolName]: Handler<N> } = {
 
     // Chat: the first call only proposes; the booking happens when the customer said "yes".
     const key = { type: 'book', service_ids: svc.ids, slot: `${date} ${time}` };
-    if (ctx.confirm && !(await confirmedByCustomer(ctx, key))) {
+    const asked = { date, time, mention: svc.name_bg.split(' + ').concat(svc.name_en.split(' + ')) };
+    if (ctx.confirm && !(await confirmedByCustomer(ctx, key, asked))) {
       await propose(ctx, key);
       return proposal('book', summary);
     }
@@ -384,7 +385,7 @@ const HANDLERS: { [N in ToolName]: Handler<N> } = {
     if (!chosen) return fail('slot_not_available', { ...labels(date, today(ctx)), free_times_that_day: day.slots.map((s) => s.time) });
 
     const key = { type: 'reschedule', booking: booking.code, slot: `${date} ${time}` };
-    if (ctx.confirm && !(await confirmedByCustomer(ctx, key))) {
+    if (ctx.confirm && !(await confirmedByCustomer(ctx, key, { date, time, mention: [] }))) {
       await propose(ctx, key);
       return proposal('reschedule', { date, time, today: today(ctx), booking_code: booking.code });
     }
@@ -540,9 +541,14 @@ async function clearPending(ctx: ToolContext) {
  * True when this exact action was proposed in an earlier message (not this turn), less than
  * 30 minutes ago, and the customer's latest message says yes (or repeats the same day and time).
  */
-async function confirmedByCustomer(ctx: ToolContext, key: PendingKey): Promise<boolean> {
+async function confirmedByCustomer(ctx: ToolContext, key: PendingKey, asked?: AskedSlot): Promise<boolean> {
   const [conv] = await ctx.sql`select pending_action, pending_action_at from conversations where id = ${ctx.conversationId}`;
   const p = conv?.pending_action as (PendingKey & { after_message_id: number }) | null;
+  const sameAsStored = !!p && Object.entries(key).every(([k, v]) => JSON.stringify(p[k]) === JSON.stringify(v));
+  // The assistant may have asked "Да запазя ли Подстригване и брада в петък, 4 декември, 11:00?"
+  // in its own words before calling the tool; a "да" to that is a yes to this exact action.
+  // (When the tool itself proposed this action, the stored proposal and its time limit decide.)
+  if (asked && !sameAsStored && isAffirmative(ctx.customerText ?? '') && (await askedInChat(ctx, asked))) return true;
   if (!p || !conv.pending_action_at) return false;
   if (ctx.now.getTime() - new Date(conv.pending_action_at).getTime() > PROPOSAL_TTL_MS) return false;
   if (!(p.after_message_id < ctx.confirm!.userMessageId)) return false;
@@ -557,6 +563,38 @@ async function confirmedByCustomer(ctx: ToolContext, key: PendingKey): Promise<b
   const t = parseTimeRef(text, today(ctx));
   const days = parseDayRefs(text, today(ctx));
   return t.time === time && (!days.length || days.some((d) => d.date === date));
+}
+
+/** The day, time and services the customer is saying "yes" to. */
+interface AskedSlot { date: string; time: string; mention: string[] }
+
+/**
+ * True when the assistant's message right before the customer's "yes" named the same day
+ * (day and month, or the weekday when it is within the next 6 days), the same time and every
+ * service. A question about a different time or service does not count.
+ */
+async function askedInChat(ctx: ToolContext, a: AskedSlot): Promise<boolean> {
+  const [prev] = await ctx.sql`
+    select m.text from messages m
+    where m.conversation_id = ${ctx.conversationId} and m.role = 'assistant' and m.id < ${ctx.confirm!.userMessageId} and m.text is not null
+      -- same 30-minute limit as a stored proposal (both times from the database clock)
+      and m.created_at > (select created_at from messages where id = ${ctx.confirm!.userMessageId}) - interval '30 minutes'
+    order by m.id desc limit 1`;
+  const t = String(prev?.text ?? '').toLowerCase();
+  if (!t) return false;
+  const [, m, d] = a.date.split('-').map(Number);
+  const [hh, mm] = a.time.split(':');
+  const timeSaid = t.includes(`${hh}:${mm}`) || t.includes(`${Number(hh)}:${mm}`);
+  const soon = a.date <= addDays(today(ctx), 6);
+  const wd = weekdayOf(a.date);
+  const daySaid =
+    t.includes(`${d} ${BG_MONTHS[m]}`) || t.includes(`${d} ${EN_MONTHS[m].toLowerCase()}`) || t.includes(`${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}`) ||
+    (soon && (t.includes(BG_WEEKDAYS[wd].toLowerCase()) || t.includes(EN_WEEKDAYS[wd].toLowerCase())));
+  // Bulgarian or English service names: one language must name every service.
+  const names = a.mention.filter(Boolean).map((n) => n.toLowerCase());
+  const half = names.length / 2;
+  const svcSaid = !names.length || names.slice(0, half).every((n) => t.includes(n)) || names.slice(half).every((n) => t.includes(n));
+  return timeSaid && daySaid && svcSaid;
 }
 
 const YES = /(?<![\p{L}])(?:да|yes|yep|yeah|ok|okay|ок|окей|добре|потвърждавам|потвърди|потвърдете|запази|запазете|запиши|запишете|става|супер|чудесно|разбира се|точно така|естествено|sure|confirm|confirmed|go ahead|perfect|great)(?![\p{L}])|👍|✅/iu;

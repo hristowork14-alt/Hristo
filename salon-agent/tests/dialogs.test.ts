@@ -68,6 +68,44 @@ describe('dates the customer means', () => {
   });
 });
 
+describe('a "yes" to the assistant\'s own question (live QA, 3 December)', () => {
+  const combo = () => env.svc('Подстригване и брада').id;
+  const ask = (text: string) => scriptedModel([{ text }]);
+
+  it('the bot asked "Подстригване и брада, петък 4 декември, 11:00?" itself -> one "да" books it', async () => {
+    await chat('Подстригване и брада в 11:00 в петък', ask('Чудесно, 11:00 в петък, 4 декември е свободно за „Подстригване и брада“. Да запазя ли час?').model);
+    const fake = scriptedModel([
+      { tools: [{ name: 'book_appointment', input: { name: 'Христо', phone: '0876766761', services: [combo()], slot: '2026-12-04 11:00' } }] },
+      { text: 'ignored' },
+    ]);
+    const out = await chat('да', fake.model);
+    expect(await bookings()).toHaveLength(1);
+    expect(out.reply).toContain('Готово');
+  });
+
+  it('the bot asked about 11:00 but books 10:00 after "да" -> only a proposal', async () => {
+    await chat('Подстригване и брада в петък', ask('Свободно е в 11:00 в петък, 4 декември, за „Подстригване и брада“. Да запазя ли?').model);
+    const fake = scriptedModel([
+      { tools: [{ name: 'book_appointment', input: { name: 'Христо', phone: '0876766761', services: [combo()], slot: '2026-12-04 10:00' } }] },
+      { text: 'ignored' },
+    ]);
+    const out = await chat('да', fake.model);
+    expect(await bookings()).toHaveLength(0);
+    expect(out.reply).toContain('10:00');
+    expect(out.reply).toContain('Напишете „да“');
+  });
+
+  it('the bot never named the service (it guessed one) -> only a proposal', async () => {
+    await chat('петък в 11', ask('Свободен е часът 11:00 в петък, 4 декември. Желаете ли да потвърдим записа?').model);
+    const fake = scriptedModel([
+      { tools: [{ name: 'book_appointment', input: { name: 'Христо', phone: '0876766761', services: [combo()], slot: '2026-12-04 11:00' } }] },
+      { text: 'ignored' },
+    ]);
+    await chat('да', fake.model);
+    expect(await bookings()).toHaveLength(0);
+  });
+});
+
 describe('nothing is booked without an explicit "yes"', () => {
   it('"Нека бъде петък сутринта" -> the model books 09:00 at once -> only a proposal, nothing booked', async () => {
     const combo = env.svc('Подстригване и брада').id;
