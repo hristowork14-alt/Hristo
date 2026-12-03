@@ -18,3 +18,21 @@ export function currentStreak(doneDays: ReadonlySet<Day>, todayDay: Day): number
   }
   return streak;
 }
+
+/**
+ * Longest streak ever = the longest run of consecutive calendar days the habit was done.
+ * Calculated from the saved check-ins, so it is the same on every device and corrects
+ * itself if a past day is unticked.
+ */
+export function longestStreak(doneDays: ReadonlySet<Day>): number {
+  const days = [...doneDays].sort();
+  let best = 0;
+  let run = 0;
+  let prev: Day | null = null;
+  for (const day of days) {
+    run = prev !== null && addDays(prev, 1) === day ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = day;
+  }
+  return best;
+}

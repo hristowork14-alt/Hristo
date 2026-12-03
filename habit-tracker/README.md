@@ -6,17 +6,18 @@ The look is a risograph-printed paper journal: paper-yellow page, ink, pink and 
 
 <img src="docs/screenshot.png" alt="Daily view" width="320">
 
-**Stack:** React 18 + TypeScript + Vite + Tailwind CSS, with **Supabase** for sign-up/login and the Postgres database. Data is stored per user on the server (protected by Row Level Security), so it follows you across devices and sessions.
+**Stack:** React 18 + TypeScript + Vite + Tailwind CSS, hosted on **Vercel**. **Neon** provides sign-up/login (Managed Better Auth) and the Postgres database, reached from the browser through Neon's Data API. Data is stored per user on the server (protected by Row Level Security), so it follows you across devices and sessions.
 
 ## Features
 
-- **Sign up / log in** with email and password (Supabase Auth).
+- **Sign up / log in** with email and password (Neon Managed Better Auth). No confirmation email: sign-up logs you straight in.
 - **Default habits** — every new account automatically gets:
   🚫🍔 No junk food · 🛏️ Sleep 8h+ · 🚫🎬 No short-form content · 📵 No phone before 12pm and 1 hour before bed · 🎨 15 min creativity block.
-  (Seeded by a database trigger at sign-up, so it happens exactly once — habits you delete stay deleted.)
+  (Seeded by a database function the first time the account loads, exactly once — habits you delete stay deleted.)
 - **Daily check-in** — tap a habit to mark it done/not done for today. Use ◀ ▶ to go back and fix a previous day.
 - **Add, edit, delete** habits from the app. Each habit has an **emoji icon**: pick one from the sticker sheet or type any emoji. If you don't pick one, the app suggests one from the name (e.g. "Read 10 pages" → 📚), falling back to ⭐.
 - **Streaks** — each habit shows its current streak, recalculated instantly when you tick or untick.
+- **Longest streak** — under each streak: `best 12`, your longest run ever for that habit. While you're on a personal best, it shows a pink **record** stamp instead.
 
 ### How streaks are counted
 
@@ -28,6 +29,8 @@ The streak is the number of consecutive days, ending today, on which the habit w
 | Done today, missed yesterday | **1** |
 | Missed yesterday (or any day since), not yet done today | **0** |
 | Done yesterday (streak 4), today not ticked *yet* | **4** — today isn't over, so it doesn't count as missed until midnight |
+
+The **longest streak** is the longest run of consecutive done days anywhere in the habit's history. It is calculated from the saved check-ins (not stored separately), so it is the same on every device, and if you untick a past day to fix a mistake it corrects itself.
 
 Days use your device's local calendar date, so "today" switches at your midnight.
 
@@ -43,51 +46,60 @@ Open the printed address (usually http://localhost:5173). In demo mode accounts 
 
 ## Set it up for real
 
-### 1. Supabase (free tier is fine)
+### 1. Neon (free tier is fine)
 
-1. Create a project at https://supabase.com → **New project**.
-2. **SQL Editor → New query**, paste all of [`supabase/migrations/0001_habits.sql`](supabase/migrations/0001_habits.sql), click **Run**. Then do the same with [`0002_habit_icons.sql`](supabase/migrations/0002_habit_icons.sql). Both are safe to run again.
-3. **Table Editor** should now show `habits` and `habit_checks`, both with RLS enabled.
-4. **Project Settings → Data API**: copy the **Project URL**. **Project Settings → API Keys**: copy the **Publishable key**.
-5. **Authentication → URL Configuration**: set **Site URL** to where the app runs (e.g. `http://localhost:5173`, later your deployed URL) and add it under **Redirect URLs**. Sign-up confirmation emails link back there.
-   *(Optional, for personal use: **Authentication → Sign In / Providers → Email** → turn off "Confirm email" to log in immediately after sign-up.)*
+1. Create a project at https://console.neon.tech (region close to you).
+2. **Postgres database → Data API → Enable**, with **Managed Better Auth** (the default). Email + password sign-up is on by default; leave email verification optional.
+3. **SQL Editor**: paste all of [`neon/0001_init.sql`](neon/0001_init.sql) and run it. It is safe to run again.
+4. **Connect**: take the host and database name and write them as `https://<host>/<database>` (no username, password or query parameters). That is `VITE_NEON_URL`.
+5. **Auth → Settings → Trusted domains**: add your deployed address (e.g. `https://daily-habits-hristo.vercel.app`). Localhost is allowed for development.
 
 ### 2. Run locally
 
 ```bash
 cd habit-tracker
-cp .env.example .env      # then paste the Project URL and Publishable key
+cp .env.example .env      # then paste your VITE_NEON_URL
 npm install
 npm run dev
 ```
 
-### 3. Deploy (Netlify, Vercel, or any static host)
+### 3. Deploy on Vercel
 
-- **Netlify:** Add new project → import this repo → set **Base directory** to `habit-tracker` (it then uses `habit-tracker/netlify.toml`: build `npm run build`, publish `dist`). Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as environment variables, deploy.
-- Then add the deployed URL to Supabase's **Site URL / Redirect URLs** (step 1.5).
+New project → import this repo → **Root Directory** `habit-tracker` (Vite is detected; `vercel.json` adds the single-page-app rewrite). Add `VITE_NEON_URL` as an environment variable, deploy, then add the address to Neon's trusted domains (step 1.5).
 
-Both env values are public by design (they ship in the browser bundle); Row Level Security is what keeps each user's data private.
+`VITE_NEON_URL` is public by design (it ships in the browser bundle); Row Level Security is what keeps each user's data private.
 
 ## Data model
 
 ```
-habits        id, user_id → auth.users, name, icon, position, created_at
+habits        id, user_id (login id), name, icon, position, created_at
 habit_checks  (habit_id, day) primary key, user_id   -- one row = done on that day; no row = not done
+habit_seeded  user_id                                 -- account already got its default habits
 ```
 
-- RLS: a user can only read/write rows where `user_id = auth.uid()`, and can only add a check to one of their own habits.
-- Deleting a habit deletes its check-ins; deleting an account deletes everything.
-- Streaks are derived from `habit_checks` (not stored), so they can never drift out of sync — editing a past day immediately corrects the streak.
+- RLS: a user can only read/write rows where `user_id = auth.user_id()`, and can only add a check to one of their own habits. Requests without a login are refused.
+- Deleting a habit deletes its check-ins.
+- Current and longest streaks are derived from `habit_checks` (not stored), so they can never drift out of sync — editing a past day immediately corrects both.
 
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` / `npm run dev:demo` | Dev server (real Supabase / demo mode) |
+| `npm run dev` / `npm run dev:demo` | Dev server (real Neon / demo mode) |
 | `npm run build` | Type-check and build to `dist/` |
-| `npm test` | Unit tests for the streak logic and icon suggestions (`tests/`) |
+| `npm test` | Unit tests for the streak logic (current + longest) and icon suggestions (`tests/`) |
 
 ## What was verified
+
+**Move to Neon + Vercel, and longest streaks:**
+- 20 unit tests pass (16 streak, including 7 for the longest streak, plus 4 icon tests); the build passes.
+- Demo walkthrough, 29 checks at phone width: everything below, plus record/best display, a best that survives a broken run, and a best that recalculates when a past day is unticked.
+- Live against the Neon database (repeated runs, all passing): sign-up straight into the 5 defaults with icons; streak 1/2/3, reset after a missed day, untick; record and best shown; edit, add and delete; the same habits, streaks and bests from a second browser profile; second account isolated; log out.
+- Security through the real Data API with a second user's login: another user's habit can't be read, changed, deleted or ticked; the seeding table is off-limits; requests without a login are refused (401). Confirmed in the database afterwards.
+- Fixed along the way: login didn't switch the screen; a fast untick → re-tick could save the wrong state; right after login (while the database wakes from idle) the first requests could load an empty list — every load now waits until the login is confirmed. The temporary test accounts were deleted.
+
+**Earlier, on the previous Supabase/Netlify setup** (kept for history):
+
 
 **Icon redesign:** 13 unit tests pass (9 streak + 4 icon), as does the build. A 23-step browser walkthrough in demo mode passed at phone and desktop width:
 - defaults with icons;
@@ -118,10 +130,9 @@ src/
   components/IconPicker.tsx emoji sticker picker
   components/Sticker.tsx  the emoji sticker
   lib/icons.ts            icon choices and name-based suggestions
-  lib/streak.ts           streak calculation
+  lib/streak.ts           current and longest streak
   lib/dates.ts            local-date helpers
-  lib/supabaseBackend.ts  Supabase data/auth
+  lib/neonBackend.ts      Neon auth + Data API
   lib/demoBackend.ts      localStorage stand-in for demo mode
-supabase/migrations/0001_habits.sql
-supabase/migrations/0002_habit_icons.sql
+neon/0001_init.sql
 ```

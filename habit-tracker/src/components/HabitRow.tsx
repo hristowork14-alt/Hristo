@@ -7,12 +7,14 @@ interface Props {
   habit: Habit;
   done: boolean;
   streak: number;
+  /** Longest streak ever for this habit. */
+  best: number;
   onToggle: () => void;
   onUpdate: (changes: { name: string; icon: string }) => Promise<void>;
   onDelete: () => Promise<void>;
 }
 
-export function HabitRow({ habit, done, streak, onToggle, onUpdate, onDelete }: Props) {
+export function HabitRow({ habit, done, streak, best, onToggle, onUpdate, onDelete }: Props) {
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm-delete'>('view');
   const [draft, setDraft] = useState(habit.name);
   const [icon, setIcon] = useState(habit.icon);
@@ -95,7 +97,11 @@ export function HabitRow({ habit, done, streak, onToggle, onUpdate, onDelete }: 
     );
   }
 
-  const streakLabel = `Current streak: ${streak} ${streak === 1 ? 'day' : 'days'}`;
+  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+  const onRecord = streak > 0 && streak === best;
+  const streakLabel =
+    `Current streak: ${days(streak)}.` +
+    (best > 0 ? ` Longest streak: ${days(best)}${onRecord ? ', a personal record' : ''}.` : '');
 
   return (
     <li
@@ -138,17 +144,31 @@ export function HabitRow({ habit, done, streak, onToggle, onUpdate, onDelete }: 
         </span>
       </button>
 
-      <span
-        className={`flex shrink-0 items-center gap-0.5 font-mono text-lg font-bold tabular-nums ${
-          streak > 0 ? 'text-ink' : 'text-ink-soft'
-        }`}
-        title={streakLabel}
-        aria-label={streakLabel}
-      >
-        <svg viewBox="0 0 20 20" className={`size-4 ${streak > 0 ? 'text-pink' : ''}`} fill="currentColor" aria-hidden="true">
-          <path d="M10.6 1.8c.3 2.6-1 4.1-2.3 5.6C7 8.9 5.5 10.5 5.5 13a4.5 4.5 0 009 0c0-1.6-.6-2.8-1.3-3.8-.2 1.2-.8 2-1.7 2.4.6-3.6-.4-7-.9-9.8z" />
-        </svg>
-        <span data-testid="streak">{streak}</span>
+      <span className="flex shrink-0 flex-col items-end" title={streakLabel} aria-label={streakLabel} role="img">
+        <span
+          className={`flex items-center gap-0.5 font-mono text-lg leading-none font-bold tabular-nums ${
+            streak > 0 ? 'text-ink' : 'text-ink-soft'
+          }`}
+        >
+          <svg viewBox="0 0 20 20" className={`size-4 ${streak > 0 ? 'text-pink' : ''}`} fill="currentColor" aria-hidden="true">
+            <path d="M10.6 1.8c.3 2.6-1 4.1-2.3 5.6C7 8.9 5.5 10.5 5.5 13a4.5 4.5 0 009 0c0-1.6-.6-2.8-1.3-3.8-.2 1.2-.8 2-1.7 2.4.6-3.6-.4-7-.9-9.8z" />
+          </svg>
+          <span data-testid="streak">{streak}</span>
+        </span>
+        {best > 0 &&
+          (onRecord ? (
+            <span
+              className="mt-1 -rotate-3 border border-pink px-1 font-mono text-[0.65rem] leading-tight font-bold text-pink uppercase"
+              data-testid="best"
+              data-best={best}
+            >
+              record
+            </span>
+          ) : (
+            <span className="mt-1 font-mono text-[0.7rem] leading-tight text-ink-soft tabular-nums" data-testid="best" data-best={best}>
+              best {best}
+            </span>
+          ))}
       </span>
 
       <div className="flex shrink-0">

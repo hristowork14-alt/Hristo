@@ -33,7 +33,7 @@ function NotConfigured() {
     <main className="mx-auto max-w-lg px-4 py-16">
       <h1 className="font-serif text-3xl font-bold">Daily Habits isn't configured yet</h1>
       <p className="mt-3">
-        Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> (see <code>.env.example</code>{' '}
+        Set <code>VITE_NEON_URL</code> (see <code>.env.example</code>{' '}
         and the README), or run <code>npm run dev:demo</code> to try it without an account.
       </p>
     </main>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import type { Backend, Habit, User } from '../lib/backend';
 import { addDays, formatDay, today, type Day } from '../lib/dates';
 import { suggestIcon } from '../lib/icons';
-import { currentStreak } from '../lib/streak';
+import { currentStreak, longestStreak } from '../lib/streak';
 import { HabitRow } from './HabitRow';
 import { IconPicker } from './IconPicker';
 import { Sticker } from './Sticker';
@@ -137,8 +137,11 @@ export function HabitsPage({ backend, user }: { backend: Backend; user: User }) 
   }
 
   const streaks = useMemo(() => {
-    const result = new Map<string, number>();
-    for (const h of habits ?? []) result.set(h.id, currentStreak(done.get(h.id) ?? new Set(), todayDay));
+    const result = new Map<string, { current: number; best: number }>();
+    for (const h of habits ?? []) {
+      const days = done.get(h.id) ?? new Set<Day>();
+      result.set(h.id, { current: currentStreak(days, todayDay), best: longestStreak(days) });
+    }
     return result;
   }, [habits, done, todayDay]);
 
@@ -253,7 +256,8 @@ export function HabitsPage({ backend, user }: { backend: Backend; user: User }) 
                   key={h.id}
                   habit={h}
                   done={done.get(h.id)?.has(viewDay) ?? false}
-                  streak={streaks.get(h.id) ?? 0}
+                  streak={streaks.get(h.id)?.current ?? 0}
+                  best={streaks.get(h.id)?.best ?? 0}
                   onToggle={() => void toggle(h.id)}
                   onUpdate={(changes) => update(h.id, changes)}
                   onDelete={() => remove(h.id)}
