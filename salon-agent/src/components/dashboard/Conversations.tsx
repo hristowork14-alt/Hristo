@@ -14,7 +14,7 @@ type Item =
 
 const CHANNEL: Record<string, string> = { web: 'Сайт', telegram: 'Telegram', test: 'Тест' };
 
-export default function Conversations({ token }: { token: string }) {
+export default function Conversations({ token, isOwner = false }: { token: string; isOwner?: boolean }) {
   const [list, setList] = useState<Conv[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -23,7 +23,7 @@ export default function Conversations({ token }: { token: string }) {
   }, [token]);
   useEffect(load, [load]);
 
-  if (openId) return <Detail token={token} id={openId} onBack={() => { setOpenId(null); load(); }} />;
+  if (openId) return <Detail token={token} id={openId} isOwner={isOwner} onBack={() => { setOpenId(null); load(); }} />;
   if (!list) return <p className="hint">Зареждане…</p>;
   if (list.length === 0) return <p className="empty">Още няма разговори. Когато клиент пише в чата или в Telegram, ще го видите тук.</p>;
 
@@ -49,7 +49,7 @@ export default function Conversations({ token }: { token: string }) {
   );
 }
 
-function Detail({ token, id, onBack }: { token: string; id: string; onBack: () => void }) {
+function Detail({ token, id, isOwner, onBack }: { token: string; id: string; isOwner: boolean; onBack: () => void }) {
   const [data, setData] = useState<{ conversation: Conv; timeline: Item[] } | null>(null);
   const load = useCallback(() => {
     ownerApi<{ conversation: Conv; timeline: Item[] }>(token, `conversations?id=${id}`).then(setData);
@@ -59,6 +59,12 @@ function Detail({ token, id, onBack }: { token: string; id: string; onBack: () =
   async function resolve() {
     await ownerApi(token, 'conversations', { method: 'POST', body: { id, action: 'resolve' } });
     load();
+  }
+
+  async function remove() {
+    if (!confirm('Да изтрия ли този разговор? Часовете, записани в него, остават.')) return;
+    await ownerApi(token, 'conversations', { method: 'POST', body: { id, action: 'delete' } });
+    onBack();
   }
 
   if (!data) return <p className="hint">Зареждане…</p>;
@@ -89,6 +95,7 @@ function Detail({ token, id, onBack }: { token: string; id: string; onBack: () =
           ),
         )}
       </div>
+      {isOwner && <button className="linkbtn" style={{ marginTop: 24 }} onClick={remove}>Изтрий разговора</button>}
     </>
   );
 }

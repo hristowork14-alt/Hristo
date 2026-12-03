@@ -7,7 +7,8 @@ import { handleChat, setDefaultModel } from '../src/lib/agent';
 import { sendFollowups, sendReminders } from '../src/lib/jobs';
 import { runTool } from '../src/lib/tools';
 import { fromLocal } from '../src/lib/time';
-import { insertBooking, NOW, resetDb, scriptedModel } from './helpers';
+import { setVerifier } from '../src/lib/auth';
+import { asUser, insertBooking, makeClient, NOW, resetDb, scriptedModel } from './helpers';
 
 let env: Awaited<ReturnType<typeof resetDb>>;
 let telegramCalls: { method: string; body: { chat_id: string; text?: string } }[];
@@ -30,6 +31,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.restoreAllMocks();
   setDefaultModel(null);
+  setVerifier(null);
 });
 
 const tgUpdate = (update_id: number, text: string | undefined, chatId = 4242) =>
@@ -65,13 +67,17 @@ describe('Telegram webhook', () => {
   });
 });
 
-describe('web chat history (widget reopen)', () => {
-  it('returns the visible lines of a session only', async () => {
-    await handleChat({ salonId: env.salon.id, channel: 'web', externalId: 'web-session-1', text: 'Здравейте', now: NOW, model: scriptedModel([{ text: 'Здравейте! С какво да помогна?' }]).model });
-    const res = await historyGET(new Request('http://x/api/chat/history?session_id=web-session-1'));
+describe('web chat history (reopening the salon link)', () => {
+  it('returns the logged-in client\'s own lines only; no login -> 401', async () => {
+    setVerifier(async (t) => ({ id: t, email: t }));
+    const a = await makeClient('a@mail.bg');
+    await makeClient('b@mail.bg', 'Б', '+359888000222');
+    await handleChat({ salonId: env.salon.id, channel: 'web', externalId: `client-${a.auth_user_id}`, clientId: a.id, text: 'Здравейте', now: NOW, model: scriptedModel([{ text: 'Здравейте! С какво да помогна?' }]).model });
+    const res = await historyGET(asUser('http://x/api/chat/history?salon=demo-barber', 'a@mail.bg'));
     expect((await res.json()).messages).toEqual([{ from: 'me', text: 'Здравейте' }, { from: 'agent', text: 'Здравейте! С какво да помогна?' }]);
-    const other = await historyGET(new Request('http://x/api/chat/history?session_id=web-session-2'));
+    const other = await historyGET(asUser('http://x/api/chat/history?salon=demo-barber', 'b@mail.bg'));
     expect((await other.json()).messages).toEqual([]);
+    expect((await historyGET(asUser('http://x/api/chat/history?salon=demo-barber', null))).status).toBe(401);
   });
 });
 
@@ -87,7 +93,9 @@ async function lead(externalId: string, channel: 'web' | 'telegram', lastAt: Dat
 describe('missed-lead follow-up', () => {
   it('nudges once, 2h+ after an unbooked enquiry; skips booked, handed-off, recent and stale ones', async () => {
     const tg = await lead('111', 'telegram', new Date(NOW.getTime() - 3 * HOUR));
-    const web = await lead('web-abc12345', 'web', new Date(NOW.getTime() - 5 * HOUR));
+    setVerifier(async (t) => ({ id: t, email: t }));
+    const client = await makeClient('lead@mail.bg');
+    const web = await lead(`client-${client.auth_user_id}`, 'web', new Date(NOW.getTime() - 5 * HOUR));
     const en = await lead('222', 'telegram', new Date(NOW.getTime() - 3 * HOUR), 'How much is a haircut?');
     const recent = await lead('333', 'telegram', new Date(NOW.getTime() - 1 * HOUR));
     const stale = await lead('444', 'telegram', new Date(NOW.getTime() - 30 * HOUR));
@@ -104,12 +112,12 @@ describe('missed-lead follow-up', () => {
       ['222', expect.stringMatching(/^Hi! Earlier you were looking at times/)],
     ]);
     // Web: stored in the history, so the widget shows it when reopened.
-    const res = await historyGET(new Request('http://x/api/chat/history?session_id=web-abc12345'));
+    const res = await historyGET(asUser('http://x/api/chat/history?salon=demo-barber', 'lead@mail.bg'));
     expect((await res.json()).messages.at(-1).text).toMatch(/Да ви запазя ли час/);
 
     expect(await sendFollowups(env.sql, NOW)).toEqual({ candidates: 0, sent: 0 }); // only once
     const flags = await env.sql`select external_id, followup_channel from conversations where followup_sent_at is not null order by external_id`;
-    expect(flags.map((f) => [f.external_id, f.followup_channel])).toEqual([['111', 'telegram'], ['222', 'telegram'], ['web-abc12345', 'web']]);
+    expect(flags.map((f) => [f.external_id, f.followup_channel])).toEqual([['111', 'telegram'], ['222', 'telegram'], [`client-${client.auth_user_id}`, 'web']]);
     void [tg, web, en, recent, stale];
   });
 });

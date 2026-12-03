@@ -170,10 +170,11 @@ describe('failures', () => {
 
 describe('POST /api/chat', () => {
   const post = (body: unknown) => POST(new Request('http://x/api/chat', { method: 'POST', body: JSON.stringify(body) }));
-  it('validates the body', async () => {
-    expect((await post({ message: 'hi' })).status).toBe(400);
-    expect((await post({ session_id: 'abc', message: 'hi' })).status).toBe(400); // too short
-    expect((await post({ session_id: 'session-12345', message: '' })).status).toBe(400);
-    expect((await post({ session_id: 'session-12345', message: 'hi', salon: 'nope' })).status).toBe(404);
+  it('validates the body; web chat needs a client login', async () => {
+    expect((await post({})).status).toBe(400);
+    expect((await post({ message: '' })).status).toBe(400);
+    expect((await post({ message: 'hi' })).status).toBe(401); // no login
+    const res = await post({ message: 'hi' });
+    expect(await res.json()).toEqual({ error: 'login_required' });
   });
 });

@@ -260,3 +260,16 @@ label.lbl { display: block; font-size: 13px; font-weight: 700; color: var(--ink)
 /* Netlify's free-plan badge is fixed in the bottom-right corner of every page (including the
    chat iframe) and covered the send button on phones. Keep the message bar above it. */
 .chat .chat-form { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+
+/* v1.0: salon link page, chat "new conversation", client home lists, widget fallback */
+.auth-card .salon-name { color: var(--muted); font-size: 18px; margin: 0 0 24px; }
+.chat-head button.chat-new { font-size: 13px; font-weight: 700; padding: 6px 0 6px 8px; white-space: nowrap; text-decoration: underline; }
+.book h2 { font-size: 20px; letter-spacing: -0.02em; margin: 48px 0 12px; }
+.plain-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
+.plain-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.plain-list .meta { color: var(--muted); font-size: 14px; }
+.danger-zone { margin-top: 64px; }
+.qr { width: 168px; height: 168px; background: #fff; padding: 8px; border: 1px solid var(--rule); }
+.qr svg { width: 100%; height: 100%; display: block; }
+.embed-open { height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: 24px; position: relative; }
+.embed-close { position: absolute; top: 8px; right: 12px; background: none; border: 0; font-size: 28px; cursor: pointer; color: var(--ink); }

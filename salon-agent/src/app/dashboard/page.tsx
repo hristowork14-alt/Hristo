@@ -105,7 +105,7 @@ export default function Dashboard() {
         ) : !role ? <p className="hint">Зареждане…</p> : (
           <>
             {tab === 'today' && <Today token={token} onGoTo={setTab} />}
-            {tab === 'chats' && <Conversations token={token} />}
+            {tab === 'chats' && <Conversations token={token} isOwner={role === 'owner'} />}
             {tab === 'services' && role === 'owner' && <Services token={token} salonName={salonName} />}
             {tab === 'settings' && role === 'owner' && <Settings token={token} salonName={salonName} onSaved={setSalonName} />}
             {tab === 'account' && <PasswordChange />}

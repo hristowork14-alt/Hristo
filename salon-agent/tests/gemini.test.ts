@@ -1,6 +1,6 @@
 // Gemini (free tier) as the AI provider: the OpenAI-format API is mocked, no network.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aiProvider, handleChat, setDefaultModel } from '../src/lib/agent';
+import { aiProvider, handleChat, providerChain, resetProviderLimits, setDefaultModel } from '../src/lib/agent';
 import { fromOpenAI, languageHint, normalizeWorkersAi, toOpenAI } from '../src/lib/gemini';
 import { TOOL_DEFINITIONS } from '../src/lib/tools';
 import { NOW, resetDb } from './helpers';
@@ -32,6 +32,7 @@ beforeEach(async () => {
   delete process.env.ANTHROPIC_API_KEY;
   delete process.env.AI_PROVIDER;
   setDefaultModel(null); // use the real provider choice (-> Gemini)
+  resetProviderLimits();
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -143,5 +144,37 @@ describe('a full booking chat answered by Gemini', () => {
     mockGemini([{ status: 429, text: 'RESOURCE_EXHAUSTED' }]);
     const out = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'g-2', text: 'Здравейте', now: NOW });
     expect(out.reply).toMatch(/технически проблем/);
+  });
+});
+
+describe('provider chain: when the free Gemini quota runs out, Workers AI answers', () => {
+  const key = Symbol.for('__cloudflare-context__');
+  afterEach(() => {
+    delete (globalThis as Record<symbol, unknown>)[key];
+  });
+
+  it('Gemini 429 -> Workers AI replies; Gemini is skipped for the rest of the day', async () => {
+    const run = vi.fn(async () => ({ response: 'Здравейте от Cloudflare!' }));
+    (globalThis as Record<symbol, unknown>)[key] = { env: { AI: { run } } };
+    expect(providerChain()).toEqual(['gemini', 'workers-ai']);
+    mockGemini([{ status: 429, text: 'RESOURCE_EXHAUSTED: quota' }]);
+    const t1 = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'chain-1', text: 'Здравейте', now: NOW });
+    expect(t1.reply).toBe('Здравейте от Cloudflare!');
+    expect(calls).toHaveLength(1);
+    const t2 = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'chain-1', text: 'Пак здравейте', now: NOW });
+    expect(t2.reply).toBe('Здравейте от Cloudflare!');
+    expect(calls).toHaveLength(1); // Gemini not asked again today
+    expect(run).toHaveBeenCalledTimes(2);
+    const usage = await env.sql`select provider, calls from ai_usage`;
+    expect(usage.map((u) => [u.provider, u.calls])).toEqual([['workers-ai', 2]]);
+  });
+
+  it('a bad request (400) is not retried on another provider', async () => {
+    const run = vi.fn(async () => ({ response: 'не трябва' }));
+    (globalThis as Record<symbol, unknown>)[key] = { env: { AI: { run } } };
+    mockGemini([{ status: 400, text: 'bad request' }]);
+    const out = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'chain-2', text: 'Здравейте', now: NOW });
+    expect(out.reply).toMatch(/технически проблем/);
+    expect(run).not.toHaveBeenCalled();
   });
 });

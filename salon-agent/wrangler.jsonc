@@ -18,7 +18,8 @@
   "vars": {
     "DEFAULT_SALON_SLUG": "demo-barber",
     "CLIENT_SALON_SLUG": "adonis-barbershop-0emr",
-    "AI_PROVIDER": "workers-ai",
+    // AI order: Claude (if a key is set) -> Gemini free tier (if GEMINI_API_KEY secret is set) -> Workers AI.
+    "AI_PROVIDERS": "claude,gemini,workers-ai",
     "WORKERS_AI_MODEL": "@cf/openai/gpt-oss-120b"
   }
 }

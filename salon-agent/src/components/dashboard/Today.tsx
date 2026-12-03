@@ -1,7 +1,10 @@
 'use client';
 // "Часове" tab: headline numbers for the week and the bookings of a chosen day.
+import QrCode from './QrCode';
 import { useCallback, useEffect, useState } from 'react';
 import { money, ownerApi, prettyPhone } from './api';
+
+const AI_NAMES: Record<string, string> = { claude: 'Claude', gemini: 'Gemini', 'workers-ai': 'Cloudflare AI' };
 
 interface Booking {
   id: string; code: string; customer_name: string; customer_phone: string; time: string; end_time: string;
@@ -13,6 +16,7 @@ interface Overview {
   me: { role: 'owner' | 'staff' };
   date: string; today: string; week: { from: string; to: string };
   stats: { today_count: number; week_agent_count: number; week_agent_value: number; week_revenue: number; open_handoffs: number };
+  ai_today?: { provider: string; calls: number }[];
   bookings: Booking[];
 }
 
@@ -71,24 +75,31 @@ export default function Today({ token, onGoTo }: { token: string; onGoTo: (tab: 
       )}
       {data.me.role === 'owner' && (
         <section className="card chatcard form-stack">
-          <a className="btn" href={`/chat?salon=${data.salon.slug}`} target="_blank" rel="noreferrer" style={{ minHeight: 52 }}>
-            Отвори чата на „{data.salon.name}“
+          <a className="btn" href={`/s/${data.salon.slug}`} target="_blank" rel="noreferrer" style={{ minHeight: 52 }}>
+            Отвори линка на „{data.salon.name}“
           </a>
-          <p className="hint" style={{ margin: 0 }}>Така го виждат клиентите ви — проверете цените и часовете след всяка промяна.</p>
+          <p className="hint" style={{ margin: 0 }}>
+            Клиентите се регистрират веднъж (име, телефон, имейл) и всеки получава свой отделен чат. За да пробвате като клиент,
+            отворете линка в частен прозорец (Incognito) и си направете клиентски акаунт.
+          </p>
           <details open={!ready}>
             <summary><b>Как клиентите стигат до чата</b></summary>
             <div className="form-stack" style={{ marginTop: 10 }}>
               <div>
                 <div className="lbl"><b>1. Линк</b> — сложете го в Instagram (bio), Facebook или Google Maps (поле „Уебсайт“ или „Резервации“):</div>
                 <div className="copyrow">
-                  <code className="snippet">{`${origin}/chat?salon=${data.salon.slug}`}</code>
-                  <CopyButton text={`${origin}/chat?salon=${data.salon.slug}`} />
+                  <code className="snippet">{`${origin}/s/${data.salon.slug}`}</code>
+                  <CopyButton text={`${origin}/s/${data.salon.slug}`} />
                 </div>
+              </div>
+              <div>
+                <div className="lbl"><b>QR код</b> — принтирайте го за рецепцията или огледалото:</div>
+                <QrCode text={`${origin}/s/${data.salon.slug}`} name={data.salon.slug} />
               </div>
               <div>
                 <div className="lbl">
                   <b>2. Код за сайт</b> — само ако салонът има собствен уебсайт. Дайте този ред на човека, който поддържа сайта: той
-                  го слага преди <code>&lt;/body&gt;</code> и на сайта ви се появява бутон „Запази час“. Кодът не се редактира — само се копира.
+                  го слага преди <code>&lt;/body&gt;</code> и на сайта ви се появява бутон „Запази час“, който отваря линка. Кодът не се редактира — само се копира.
                 </div>
                 <div className="copyrow">
                   <code className="snippet">{`<script src="${origin}/widget.js" data-salon="${data.salon.slug}" async></script>`}</code>
@@ -105,6 +116,11 @@ export default function Today({ token, onGoTo }: { token: string; onGoTo: (tab: 
         <div className="stat"><div className="stat-num">{money(data.stats.week_revenue, cur)}</div><div className="stat-lbl">очакван оборот тази седмица</div></div>
         <div className="stat"><div className="stat-num">{money(data.stats.week_agent_value, cur)}</div><div className="stat-lbl">от тях чрез AI</div></div>
       </section>
+      {!!data.ai_today?.length && (
+        <p className="hint">
+          AI отговори днес: {data.ai_today.reduce((n, a) => n + a.calls, 0)} ({data.ai_today.map((a) => `${AI_NAMES[a.provider] ?? a.provider} ${a.calls}`).join(', ')})
+        </p>
+      )}
       {data.stats.open_handoffs > 0 && (
         <p className="notice warn">{data.stats.open_handoffs === 1 ? '1 разговор чака' : `${data.stats.open_handoffs} разговора чакат`} отговор от човек — вижте „Разговори“.</p>
       )}

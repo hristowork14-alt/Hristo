@@ -1,53 +1,41 @@
 'use client';
-// The customer chat UI, used by the full-page test chat and by the embeddable widget.
-// Keeps a random session id per salon in localStorage, so a returning visitor continues
-// the same conversation (and sees any follow-up or reminder sent meanwhile).
-import { useEffect, useRef, useState } from 'react';
+// The client's private chat with one salon. Needs a client login: every person has their own
+// conversation (on any device), and the assistant already knows their name and phone.
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { accessToken } from '@/lib/where-next';
 
 type Line = { from: 'me' | 'agent'; text: string };
 
-function storedSessionId(salon: string): string {
-  const key = `salonagent:session:${salon}`;
-  try {
-    const existing = localStorage.getItem(key);
-    if (existing) return existing;
-    const id = 'web-' + crypto.randomUUID();
-    localStorage.setItem(key, id);
-    return id;
-  } catch {
-    return 'web-' + crypto.randomUUID(); // private mode: one session per page load
-  }
-}
-
-/**
- * useAccount: on the full-screen chat page, a logged-in client is identified (their own
- * conversation, name and phone already known). The embedded widget never sends the login.
- */
-export default function ChatBox({ salon, onClose, onBack, useAccount = false }: {
-  salon: string; onClose?: () => void; onBack?: () => void; useAccount?: boolean;
+/** onAuthLost: the login expired or isn't a client account — the page shows the login again. */
+export default function ChatBox({ salon, salonName, onBack, onAuthLost }: {
+  salon: string; salonName?: string; onBack?: () => void; onAuthLost?: () => void;
 }) {
-  const [auth, setAuth] = useState<Record<string, string>>({});
-  const [sessionId, setSessionId] = useState('');
-  const [salonName, setSalonName] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
+  const headers = useCallback(async (): Promise<Record<string, string> | null> => {
+    const token = await accessToken();
+    if (!token) {
+      onAuthLost?.();
+      return null;
+    }
+    return { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+  }, [onAuthLost]);
+
   useEffect(() => {
-    const id = storedSessionId(salon);
-    setSessionId(id);
-    const q = `salon=${encodeURIComponent(salon)}`;
-    fetch(`/api/salon?${q}`).then((r) => r.json()).then((d) => setSalonName(d.name ?? '')).catch(() => {});
     (async () => {
-      const token = useAccount ? await accessToken() : null;
-      const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
-      setAuth(headers);
-      const d = await fetch(`/api/chat/history?${q}&session_id=${id}`, { headers }).then((r) => r.json()).catch(() => null);
+      const h = await headers();
+      if (!h) return;
+      const res = await fetch(`/api/chat/history?salon=${encodeURIComponent(salon)}`, { headers: h }).catch(() => null);
+      if (res?.status === 401 || res?.status === 403) return onAuthLost?.();
+      const d = res?.ok ? await res.json().catch(() => null) : null;
       if (Array.isArray(d?.messages)) setLines(d.messages);
+      setLoaded(true);
     })();
-  }, [salon, useAccount]);
+  }, [salon, headers, onAuthLost]);
 
   // Block body on purpose: effects must not return a value (scrollIntoView may return a Promise).
   useEffect(() => {
@@ -57,16 +45,15 @@ export default function ChatBox({ salon, onClose, onBack, useAccount = false }: 
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const message = input.trim();
-    if (!message || busy || !sessionId) return;
+    if (!message || busy) return;
+    const h = await headers();
+    if (!h) return;
     setInput('');
     setLines((l) => [...l, { from: 'me', text: message }]);
     setBusy(true);
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...auth },
-        body: JSON.stringify({ session_id: sessionId, message, salon }),
-      });
+      const res = await fetch('/api/chat', { method: 'POST', headers: h, body: JSON.stringify({ message, salon }) });
+      if (res.status === 401 || res.status === 403) return onAuthLost?.();
       const data = await res.json();
       setLines((l) => [...l, { from: 'agent', text: data.reply ?? 'Възникна грешка. Моля, опитайте отново.' }]);
     } catch {
@@ -74,6 +61,14 @@ export default function ChatBox({ salon, onClose, onBack, useAccount = false }: 
     } finally {
       setBusy(false);
     }
+  }
+
+  async function newChat() {
+    if (!confirm('Да започнем ли нов разговор? Записаните ви часове остават.')) return;
+    const h = await headers();
+    if (!h) return;
+    await fetch('/api/chat/new', { method: 'POST', headers: h, body: JSON.stringify({ salon }) }).catch(() => null);
+    setLines([]);
   }
 
   return (
@@ -84,10 +79,10 @@ export default function ChatBox({ salon, onClose, onBack, useAccount = false }: 
           {salonName || 'Онлайн рецепция'}
           <div className="sub">Онлайн рецепция · отговаря веднага</div>
         </div>
-        {onClose && <button onClick={onClose} aria-label="Затвори">×</button>}
+        {lines.length > 0 && <button className="chat-new" onClick={newChat}>Нов разговор</button>}
       </div>
       <div className="chat-log" aria-live="polite">
-        {lines.length === 0 && (
+        {loaded && lines.length === 0 && (
           <div className="bubble agent">Здравейте! Мога да ви кажа цени и свободни часове и да ви запиша. С какво да помогна?</div>
         )}
         {lines.map((l, i) => (

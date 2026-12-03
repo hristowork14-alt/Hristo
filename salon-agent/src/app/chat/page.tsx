@@ -1,31 +1,20 @@
 'use client';
-// /chat?salon=slug — the salon's chat on the whole screen (from the home page button, or a
-// link in Instagram / Facebook / Google Maps).
+// /chat?salon=slug — the old chat link. Every salon link now goes through /s/<salon>
+// (client login first, then a private chat), so old links in Instagram etc. keep working.
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
-import { accessToken } from '@/lib/where-next';
-import ChatBox from '@/components/ChatBox';
+import { Suspense, useEffect } from 'react';
 
-function FullChat() {
+function Redirect() {
   const router = useRouter();
   const salon = useSearchParams().get('salon') || 'demo-barber';
-  const [loggedIn, setLoggedIn] = useState(false);
-  useEffect(() => {
-    accessToken().then((t) => setLoggedIn(!!t));
-  }, []);
-  // Logged-in clients go back to their booking page; others to where they came from.
-  const back = () => (loggedIn ? router.push('/book') : window.history.length > 1 ? router.back() : router.push('/'));
-  return (
-    <main className="chat-full">
-      <ChatBox salon={salon} onBack={back} useAccount />
-    </main>
-  );
+  useEffect(() => router.replace(`/s/${encodeURIComponent(salon)}`), [router, salon]);
+  return <main className="auth-wrap"><p className="hint">Зареждане…</p></main>;
 }
 
 export default function ChatPage() {
   return (
     <Suspense>
-      <FullChat />
+      <Redirect />
     </Suspense>
   );
 }

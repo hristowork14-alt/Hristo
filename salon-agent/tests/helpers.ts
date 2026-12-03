@@ -86,3 +86,21 @@ export function lastToolResults(req: Anthropic.Beta.MessageCreateParamsNonStream
     .filter((b) => b.type === 'tool_result')
     .map((b) => ({ isError: !!b.is_error, data: JSON.parse(b.content as string) }));
 }
+
+// ── Client accounts (web chat needs a client login) ─────────────────────────────
+
+/** A client account straight in the database. Pair with setVerifier((t) => ({ id: t, email: t })). */
+export async function makeClient(email: string, name = 'Петър Петров', phone = '+359888123456') {
+  const [c] = await getSql()`insert into clients (auth_user_id, email, name, phone)
+                             values (gen_random_uuid(), ${email}, ${name}, ${phone}) returning *`;
+  return c as { id: string; auth_user_id: string; email: string; name: string; phone: string };
+}
+
+/** A request with a fake login (the token is the email; see setVerifier in tests). */
+export function asUser(url: string, email: string | null, init: { method?: string; body?: object } = {}) {
+  return new Request(url, {
+    method: init.method ?? 'GET',
+    headers: email ? { authorization: `Bearer ${email}` } : {},
+    body: init.body ? JSON.stringify(init.body) : undefined,
+  });
+}

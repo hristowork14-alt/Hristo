@@ -37,6 +37,8 @@ export async function overview(salon: Salon, date: string | null, now = new Date
       (select coalesce(sum(price), 0)::float from bookings where salon_id = ${salon.id} and status = 'confirmed'
          and starts_at >= ${weekStart} and starts_at < ${weekEnd}) as week_revenue,
       (select count(*)::int from conversations where salon_id = ${salon.id} and handoff) as open_handoffs`;
+  // AI replies today (UTC day, like the providers' free limits), by provider.
+  const ai = await sql`select provider, calls from ai_usage where salon_id = ${salon.id} and day = ${now.toISOString().slice(0, 10)} order by calls desc`;
 
   return {
     salon: { name: salon.name, currency: salon.currency, timezone: tz },
@@ -44,6 +46,7 @@ export async function overview(salon: Salon, date: string | null, now = new Date
     today: today.date,
     week: { from: monday, to: addDays(monday, 6) },
     stats,
+    ai_today: ai.map((r) => ({ provider: r.provider as string, calls: r.calls as number })),
     bookings: bookings.map((b) => ({ ...b, time: toLocal(b.starts_at, tz).time, end_time: toLocal(b.ends_at, tz).time })),
   };
 }
@@ -89,6 +92,24 @@ export async function getConversation(salon: Salon, id: string) {
 export async function resolveHandoff(salon: Salon, id: string) {
   const [row] = await getSql()`update conversations set handoff = false where id = ${id} and salon_id = ${salon.id} returning id`;
   return !!row;
+}
+
+/** Deletes a conversation (messages and tool calls). Bookings made in it stay. */
+export async function deleteConversation(salon: Salon, id: string) {
+  const [row] = await getSql()`delete from conversations where id = ${id} and salon_id = ${salon.id} returning id`;
+  if (row) console.log(JSON.stringify({ at: 'owner', action: 'delete_conversation', salon: salon.id }));
+  return !!row;
+}
+
+/**
+ * Deletes the whole salon: services, barbers, hours, bookings, conversations, team. The owner
+ * must type the salon's exact name. Logins stay (they may belong to other salons too).
+ */
+export async function deleteSalon(salon: Salon, typedName: string) {
+  if (typedName.trim() !== salon.name.trim()) return false;
+  await getSql()`delete from salons where id = ${salon.id}`;
+  console.log(JSON.stringify({ at: 'owner', action: 'delete_salon', salon: salon.id }));
+  return true;
 }
 
 // ── Services and prices ────────────────────────────────────────────────────────

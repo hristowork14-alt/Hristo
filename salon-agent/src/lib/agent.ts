@@ -318,6 +318,10 @@ const CALLS: Record<AiProvider, ModelCall> = {
 
 // Providers that hit their daily limit, until the end of that (UTC) day. Per Worker instance.
 const exhausted = new Map<AiProvider, string>();
+/** Tests: forget which providers hit their limit. */
+export function resetProviderLimits() {
+  exhausted.clear();
+}
 
 /** Errors worth trying the next provider for: limits, overload, timeouts, server errors. */
 function retryable(e: unknown): boolean {

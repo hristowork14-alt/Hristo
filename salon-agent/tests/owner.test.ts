@@ -4,7 +4,7 @@ import { GET as overviewGET } from '../src/app/api/owner/overview/route';
 import { POST as bookingsPOST } from '../src/app/api/owner/bookings/route';
 import { GET as convGET, POST as convPOST } from '../src/app/api/owner/conversations/route';
 import { GET as servicesGET, PUT as servicesPUT } from '../src/app/api/owner/services/route';
-import { GET as settingsGET, PUT as settingsPUT } from '../src/app/api/owner/settings/route';
+import { DELETE as settingsDELETE, GET as settingsGET, PUT as settingsPUT } from '../src/app/api/owner/settings/route';
 import { handleChat } from '../src/lib/agent';
 import { setVerifier } from '../src/lib/auth';
 import { overview } from '../src/lib/owner';
@@ -130,5 +130,28 @@ describe('editing services and hours: the agent uses the changes immediately', (
 
     const bad = { ...s, hours: [{ weekday: 1, open: '18:00', close: '09:00' }] };
     expect((await settingsPUT(req('/api/owner/settings', 'owner', { method: 'PUT', body: JSON.stringify(bad) }))).status).toBe(400);
+  });
+});
+
+describe('owner clean-up', () => {
+  it('deletes a conversation; the booking made in it stays', async () => {
+    const out = await handleChat({ salonId: env.salon.id, channel: 'test', externalId: 'del-1', text: 'Здравейте', now: NOW, model: scriptedModel([{ text: 'Здравейте!' }]).model });
+    const b = await insertBooking({ salonId: env.salon.id, staffId: env.staff[0].id, serviceId: env.services[0].id, date: '2026-11-17', time: '10:00', minutes: 30 });
+    await env.sql`update bookings set conversation_id = ${out.conversationId} where id = ${b.id}`;
+    const res = await convPOST(req('/api/owner/conversations', 'owner', { method: 'POST', body: JSON.stringify({ id: out.conversationId, action: 'delete' }) }));
+    expect(res.status).toBe(200);
+    expect(await env.sql`select * from messages`).toHaveLength(0);
+    const [kept] = await env.sql`select conversation_id from bookings where id = ${b.id}`;
+    expect(kept.conversation_id).toBeNull();
+  });
+
+  it('deletes the whole salon only when its exact name is typed', async () => {
+    const wrong = await settingsDELETE(req('/api/owner/settings', 'owner', { method: 'DELETE', body: JSON.stringify({ confirm_name: 'нещо друго' }) }));
+    expect(wrong.status).toBe(400);
+    await insertBooking({ salonId: env.salon.id, staffId: env.staff[0].id, serviceId: env.services[0].id, date: '2026-11-17', time: '10:00', minutes: 30 });
+    const ok = await settingsDELETE(req('/api/owner/settings', 'owner', { method: 'DELETE', body: JSON.stringify({ confirm_name: env.salon.name }) }));
+    expect(ok.status).toBe(200);
+    expect(await env.sql`select * from salons where id = ${env.salon.id}`).toHaveLength(0);
+    expect(await env.sql`select * from bookings`).toHaveLength(0);
   });
 });

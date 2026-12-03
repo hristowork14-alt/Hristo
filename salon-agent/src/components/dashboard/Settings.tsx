@@ -88,7 +88,38 @@ export default function Settings({ token, salonName, onSaved }: { token: string;
       <Barbers token={token} salonName={salonName} />
       <Team token={token} />
       <PasswordChange />
+      <DeleteSalon token={token} salonName={salonName} />
     </>
+  );
+}
+
+/** Danger zone: delete the whole salon (type its exact name to confirm). */
+function DeleteSalon({ token, salonName }: { token: string; salonName: string }) {
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState('');
+  async function remove() {
+    if (!confirm(`Последно потвърждение: да изтрия ли „${salonName}“ с всички часове, разговори и услуги?`)) return;
+    try {
+      await ownerApi(token, 'settings', { method: 'DELETE', body: { confirm_name: typed } });
+      await supabaseBrowser()?.auth.signOut();
+      window.location.href = '/';
+    } catch {
+      setError('Името не съвпада.');
+    }
+  }
+  return (
+    <details className="danger-zone">
+      <summary><b>Опасна зона: изтриване на салона</b></summary>
+      <div className="card form-stack" style={{ marginTop: 10 }}>
+        <p style={{ margin: 0 }}>Изтрива завинаги услугите, майсторите, работното време, всички часове и разговори на салона.</p>
+        <div>
+          <label className="lbl" htmlFor="delname">Напишете точното име на салона: „{salonName}“</label>
+          <input id="delname" className="field" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        </div>
+        {error && <p className="notice danger">{error}</p>}
+        <button className="btn" disabled={typed.trim() !== salonName.trim()} onClick={remove}>Изтрий салона завинаги</button>
+      </div>
+    </details>
   );
 }
 
