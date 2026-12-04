@@ -33,6 +33,18 @@ Every open item is marked `TODO` in `content.mjs`. While a field is `null` (or `
 
 Run `node build.mjs` again after editing and redeploy (see below).
 
+## Live site
+
+**https://hristo-portfolio.hristowork14.workers.dev** — a Cloudflare Worker with every page and image embedded in the script:
+
+```bash
+cd portfolio
+node build.mjs && node worker-bundle.mjs
+npx wrangler deploy dist-worker/worker.mjs --name hristo-portfolio --compatibility-date 2025-01-01
+```
+
+The Pages route below works too from a normal computer. (Its asset upload was blocked from the cloud session that built the site.)
+
 ## Deploying to Cloudflare Pages
 
 The site is hosted on Cloudflare Pages, so it uses none of the Netlify build credits.
