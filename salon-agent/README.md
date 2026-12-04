@@ -51,6 +51,17 @@ Design choices worth knowing:
 
 **https://salonagent.hristowork14.workers.dev** — start screen, salon link (`/s/adonis-barbershop-0emr`), owner dashboard (`/dashboard`), health (`/api/health`).
 
+**Live status (4 Dec 2026):** migration 008 applied; live QA passed on a phone-sized browser:
+- client sign-up through the salon link, with separate private chats;
+- "Петък 19?" answered as Friday 4 December;
+- nothing booked or moved before "да";
+- barber sign-up with a join code, without hitting the rate limit;
+- dashboard link and QR code;
+- `/book` list and cancel;
+- deleting the salon and the client accounts.
+
+The 4 issues QA found are fixed, tested and deployed. Untested live: Telegram, cron reminders, and the Gemini fallback (no key set yet).
+
 | Piece | Free service |
 | --- | --- |
 | App (pages + API) | **Cloudflare Workers** (free plan), built with `@opennextjs/cloudflare` |
@@ -256,7 +267,7 @@ Schedule it for free from Supabase: enable the **pg_cron** and **pg_net** extens
 ## Tests
 
 ```bash
-npm test             # 145 tests, no API key needed. Uses TEST_DATABASE_URL, which is WIPED each run.
+npm test             # 150 tests, no API key needed. Uses TEST_DATABASE_URL, which is WIPED each run.
 EVAL_DATABASE_URL=postgres://…/salon_eval npx tsx scripts/eval-dialogs.mts   # replays the tricky dialogs against a real AI provider and prints a score
 npm run test:live    # 13 Bulgarian conversations against the real Claude (needs ANTHROPIC_API_KEY; costs a few cents)
 ```
@@ -323,3 +334,4 @@ salon-agent/
 - Reminders and follow-ups reach Telegram customers and returning website visitors only; there's no SMS yet.
 - Web chat needs a client account (by design, so every client has a private chat and is never asked for name and phone). Telegram still asks for name and phone in the chat.
 - The free AI tiers are small (Workers AI: about 15 messages a day; Gemini free tier: more). For a paying salon, set `ANTHROPIC_API_KEY` and Claude goes first in the chain.
+- Workers AI replies are slow on the free plan (5 s to 2 min in live QA). A Gemini or Claude key makes the chat noticeably faster.
