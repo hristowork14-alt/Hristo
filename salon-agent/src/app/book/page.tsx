@@ -14,7 +14,7 @@ interface Booking { code: string; salon: string; slug: string; label: string; ti
 export default function BookPage() {
   const router = useRouter();
   const [me, setMe] = useState<ClientMe | null>(null);
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] = useState<Booking[] | null>(null); // null = still loading
   const [salons, setSalons] = useState<{ name: string; slug: string }[]>([]);
   const [note, setNote] = useState('');
 
@@ -30,6 +30,9 @@ export default function BookPage() {
     if (d) {
       setBookings(d.bookings);
       setSalons(d.salons);
+    } else {
+      setBookings([]);
+      setNote('Не успях да заредя часовете ви. Опреснете страницата.');
     }
   }, [auth]);
 
@@ -89,7 +92,9 @@ export default function BookPage() {
       {note && <p className="notice ok" role="status">{note}</p>}
 
       <h2>Моите часове</h2>
-      {bookings.length ? (
+      {bookings === null ? (
+        <p className="hint">Зареждане…</p>
+      ) : bookings.length ? (
         <ul className="plain-list">
           {bookings.map((b) => (
             <li key={b.code}>
