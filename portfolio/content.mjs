@@ -46,14 +46,11 @@ export const site = {
 
   contact: {
     email: 'hristopetkov08@gmail.com',
-    // TODO: the URL from the plan (linkedin.com/in/hristo-undefined-78987a433) did not open the
-    // profile. Paste the real public profile URL here; while null, LinkedIn is not shown.
-    linkedin: null,
+    linkedin: 'https://www.linkedin.com/in/hristo-undefined-78987a433',
     // TODO: add the Upwork profile URL once it exists. While null, it is not shown.
     upwork: null,
-    // TODO: Web3Forms access key (free at web3forms.com, made for the address that should
-    // receive messages). Public by design. While null, the contact form is hidden.
-    web3formsKey: null,
+    // Web3Forms access key: public by design (it is in the page HTML). Messages go to the address it was made for.
+    web3formsKey: '4acfda8a-1df9-4c66-9444-b73804e69550',
   },
 };
 
