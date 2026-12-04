@@ -28,8 +28,8 @@ Every open item is marked `TODO` in `content.mjs`. While a field is `null` (or `
 | Screenshot / GIF        | Put the file in `assets/projects/`, then set `image: '/assets/projects/name.png'` |
 | Upwork profile          | `site.contact.upwork`                                                |
 | Custom domain           | `site.url: 'https://hristoportfolio.com'` (used for link previews)  |
-| Book Wishlist / Habit Tracker tools | `tag` and `tools` on those projects                      |
-| Habit Tracker one-liner | `hook` on that project                                               |
+| Text on the disabled live-link button | `liveNote` (e.g. 'Private n8n workflow'); default "Live link coming soon" |
+| Alt text for a diagram  | `imageAlt`; default "Screenshot of <title>"                           |
 
 Run `node build.mjs` again after editing and redeploy (see below).
 

@@ -73,10 +73,8 @@ export const projects = [
     result:
       'Sent to my boss for review — he said the idea is very good. Now iterating on search accuracy and testing bulk search at full 100-row capacity.',
     status: 'Live',
-    // TODO: live URL
-    liveUrl: null,
-    // TODO: screenshot or GIF path, e.g. '/assets/projects/profilefinder.png'
-    image: null,
+    liveUrl: 'https://profilefinder-hristo.netlify.app/',
+    image: '/assets/projects/profilefinder.webp',
   },
   {
     slug: 'booking-agent',
@@ -88,13 +86,12 @@ export const projects = [
     problem:
       'Small salons and barbershops lose bookings to slow manual scheduling over phone and DMs, with no after-hours availability.',
     built:
-      'A conversational AI booking agent, built with Claude Code, that handles appointment scheduling automatically. It started as a skill-building project and doubles as a sellable product for salon and barbershop owners.',
-    tools: ['Claude Code'],
+      'SalonAgent: a conversational AI booking agent, built with Claude Code, that handles appointment scheduling automatically. It has separate views for the client, the salon owner and the barber, and runs on Cloudflare. It started as a skill-building project and doubles as a sellable product for salon and barbershop owners.',
+    tools: ['Claude Code', 'Cloudflare Workers', 'Supabase'],
     result: null,
-    status: 'Ready',
-    // TODO: live URL or demo video
-    liveUrl: null,
-    image: null,
+    status: 'Live',
+    liveUrl: 'https://salonagent.hristowork14.workers.dev',
+    image: '/assets/projects/booking-agent.webp',
   },
   {
     slug: 'ai-automation-demos',
@@ -116,38 +113,54 @@ export const projects = [
     image: null,
   },
   {
+    slug: 'linkedin-post-generator',
+    title: 'LinkedIn Post Generator',
+    icon: 'workflow',
+    hook: 'Drop a topic into a sheet, get a ready LinkedIn draft — nothing is posted until a human approves it.',
+    tag: 'n8n · Gemini · Google Sheets',
+    problem:
+      'Writing LinkedIn posts regularly takes time, but fully automatic posting is risky: nobody checks what goes out.',
+    built:
+      'An n8n workflow with a human in the loop. A new topic row in Google Sheets triggers Gemini, which writes a post with a hook, short lines, a call to action and hashtags, and saves it back to the row as a Draft. When the Status column changes, the workflow checks whether the post is Approved and not yet posted: if so it marks the row as posted and sends a confirmation email; if not, it keeps the row as a Draft and sends a reminder.',
+    tools: ['n8n', 'Google Gemini', 'Google Sheets', 'Gmail'],
+    result: null,
+    status: 'Working demo',
+    note: 'n8n runs privately, so there is no public link. The diagram shows the real nodes and connections.',
+    liveUrl: null,
+    liveNote: 'Private n8n workflow',
+    image: '/assets/projects/linkedin-post-generator.svg',
+    imageAlt:
+      'Workflow diagram: a new Google Sheets row triggers Gemini to write a draft; a status change runs an approval check that marks the post as shared or keeps it as a draft, and sends an email either way.',
+  },
+  {
     slug: 'book-wishlist',
     title: 'Book Wishlist App',
     icon: 'bookOpen',
-    hook: 'Save books like items in an online shop — title, cover and a direct buy link.',
-    // TODO: primary tool used to build it (hidden while null)
-    tag: null,
+    hook: 'Pick books straight from the shop and keep them in one list — each with a direct buy link.',
+    tag: 'Vercel · Neon',
     problem:
       'Tracking books you want to buy and read in free-text notes is messy and easy to lose track of.',
     built:
-      "An app where each entry is a real book, picked like in an online shop — saved with its title, cover image, and a direct buy link.",
-    // TODO: tools used (section hidden while empty)
-    tools: [],
+      "A wishlist app where each entry is a real book picked from the shop — saved with its title, cover image and a direct link to buy it. The interface works in Bulgarian and English.",
+    tools: ['Vercel', 'Neon (Postgres)'],
     result: null,
-    status: 'Ready',
-    // TODO: live URL
-    liveUrl: null,
-    image: null,
+    status: 'Live',
+    liveUrl: 'https://book-wishlist-hristo3.vercel.app',
+    image: '/assets/projects/book-wishlist.webp',
   },
   {
     slug: 'habit-tracker',
     title: 'Habit Tracker',
     icon: 'circleCheck',
-    // TODO: sharper one-liner on what makes this one distinct
-    hook: 'A simple, frictionless way to log daily habits and stay consistent.',
-    tag: null,
+    hook: 'Check off your habits each day and keep your streaks alive.',
+    tag: 'Vercel · Neon',
     problem: 'Keeping consistent daily habits needs a simple, frictionless way to track them.',
-    built: 'A habit-tracking app for logging and staying consistent with daily habits.',
-    tools: [],
+    built:
+      'Daily Habits: a habit tracker with accounts, where you check off each habit every day and the app keeps count of your streaks.',
+    tools: ['Vercel', 'Neon (Postgres)'],
     result: null,
-    status: 'Ready',
-    // TODO: live URL
-    liveUrl: null,
-    image: null,
+    status: 'Live',
+    liveUrl: 'https://daily-habits-hristo-dun.vercel.app',
+    image: '/assets/projects/habit-tracker.webp',
   },
 ];

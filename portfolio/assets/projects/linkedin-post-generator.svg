@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" role="img" aria-labelledby="t d">
+  <title id="t">LinkedIn Post Generator workflow in n8n</title>
+  <desc id="d">Flow 1: a new topic row in Google Sheets triggers Gemini, which writes a draft post back to the sheet. Flow 2: when the Status column changes, an If node checks for Approved and not yet posted; approved posts are marked as posted and a confirmation email is sent, otherwise the row stays a draft and a reminder email is sent.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#8b8ba0"/>
+    </marker>
+    <style>
+      .bg{fill:#1a1a22}
+      .grid{stroke:rgba(255,255,255,.035)}
+      .node{fill:#111118;stroke:#3a3a4a;stroke-width:1.5}
+      .node.ai{stroke:#8b5cf6}
+      .lbl{font:600 17px 'JetBrains Mono',ui-monospace,monospace;fill:#fff}
+      .sub{font:400 14px Inter,system-ui,sans-serif;fill:#9b9bab}
+      .tag{font:500 12px 'JetBrains Mono',ui-monospace,monospace;fill:#a78bfa}
+      .flow{font:600 13px 'JetBrains Mono',ui-monospace,monospace;fill:#9b9bab;letter-spacing:.04em}
+      .edge{stroke:#8b8ba0;stroke-width:1.5;fill:none}
+      .yes{font:500 12px 'JetBrains Mono',monospace;fill:#86efac}
+      .no{font:500 12px 'JetBrains Mono',monospace;fill:#fca5a5}
+    </style>
+  </defs>
+  <rect class="bg" width="1200" height="600" rx="12"/>
+  <path class="grid" d="M0 40H1200M0 80H1200M0 120H1200M0 160H1200M0 200H1200M0 240H1200M0 280H1200M0 320H1200M0 360H1200M0 400H1200M0 440H1200M0 480H1200M0 520H1200M0 560H1200"/>
+
+  <!-- Flow 1 -->
+  <text class="flow" x="40" y="52">1 · WRITE A DRAFT</text>
+  <rect class="node" x="40" y="72" width="300" height="96" rx="10"/>
+  <text class="tag" x="60" y="100">GOOGLE SHEETS TRIGGER</text>
+  <text class="lbl" x="60" y="128">New topic row</text>
+  <text class="sub" x="60" y="152">Checks the sheet every minute</text>
+
+  <rect class="node ai" x="450" y="72" width="300" height="96" rx="10"/>
+  <text class="tag" x="470" y="100">GOOGLE GEMINI</text>
+  <text class="lbl" x="470" y="128">Generate post</text>
+  <text class="sub" x="470" y="152">Hook, short lines, CTA, hashtags</text>
+
+  <rect class="node" x="860" y="72" width="300" height="96" rx="10"/>
+  <text class="tag" x="880" y="100">GOOGLE SHEETS</text>
+  <text class="lbl" x="880" y="128">Save as Draft</text>
+  <text class="sub" x="880" y="152">Post, status, date into the row</text>
+
+  <path class="edge" d="M340 120H446" marker-end="url(#a)"/>
+  <path class="edge" d="M750 120H856" marker-end="url(#a)"/>
+
+  <!-- Flow 2 -->
+  <text class="flow" x="40" y="252">2 · HUMAN APPROVAL</text>
+  <rect class="node" x="40" y="352" width="300" height="96" rx="10"/>
+  <text class="tag" x="60" y="380">GOOGLE SHEETS TRIGGER</text>
+  <text class="lbl" x="60" y="408">Status changed</text>
+  <text class="sub" x="60" y="432">Watches the Status column</text>
+
+  <rect class="node" x="450" y="352" width="210" height="96" rx="10"/>
+  <text class="tag" x="470" y="380">IF</text>
+  <text class="lbl" x="470" y="408">Approved?</text>
+  <text class="sub" x="470" y="432">…and not yet posted</text>
+
+  <rect class="node" x="720" y="272" width="190" height="84" rx="10"/>
+  <text class="tag" x="738" y="298">GOOGLE SHEETS</text>
+  <text class="lbl" x="738" y="324">Mark posted</text>
+  <text class="sub" x="738" y="345">Posted = Yes</text>
+
+  <rect class="node" x="720" y="444" width="190" height="84" rx="10"/>
+  <text class="tag" x="738" y="470">GOOGLE SHEETS</text>
+  <text class="lbl" x="738" y="496">Keep as draft</text>
+  <text class="sub" x="738" y="517">Status = Draft</text>
+
+  <rect class="node" x="950" y="272" width="210" height="84" rx="10"/>
+  <text class="tag" x="968" y="298">GMAIL</text>
+  <text class="lbl" x="968" y="324">"Shared"</text>
+  <text class="sub" x="968" y="345">Confirmation</text>
+
+  <rect class="node" x="950" y="444" width="210" height="84" rx="10"/>
+  <text class="tag" x="968" y="470">GMAIL</text>
+  <text class="lbl" x="968" y="496">"Still a draft"</text>
+  <text class="sub" x="968" y="517">Reminder</text>
+
+  <path class="edge" d="M340 400H446" marker-end="url(#a)"/>
+  <path class="edge" d="M660 390C690 390 690 314 716 314" marker-end="url(#a)"/>
+  <path class="edge" d="M660 410C690 410 690 486 716 486" marker-end="url(#a)"/>
+  <text class="yes" x="668" y="338">yes</text>
+  <text class="no" x="672" y="470">no</text>
+  <path class="edge" d="M910 314H946" marker-end="url(#a)"/>
+  <path class="edge" d="M910 486H946" marker-end="url(#a)"/>
+</svg>

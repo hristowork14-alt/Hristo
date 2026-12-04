@@ -439,7 +439,7 @@ img {
 
 .project-card {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr auto auto;
   align-items: center;
   gap: 16px 28px;
   padding: 26px 8px;
@@ -508,6 +508,30 @@ img {
   opacity: 0.75;
 }
 
+.card-thumb {
+  display: grid;
+  place-items: center;
+  width: 176px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--accent-text);
+  transition: border-color var(--ease);
+}
+
+.card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.project-card:hover .card-thumb {
+  border-color: var(--accent);
+}
+
 .card-arrow {
   color: var(--muted);
   transition:
@@ -534,6 +558,21 @@ img {
 
   .card-arrow {
     display: none;
+  }
+
+  .card-thumb {
+    grid-column: 2;
+    width: 100%;
+  }
+
+  .card-thumb-empty {
+    display: none;
+  }
+}
+
+@media (min-width: 561px) and (max-width: 760px) {
+  .card-thumb {
+    width: 120px;
   }
 }
 

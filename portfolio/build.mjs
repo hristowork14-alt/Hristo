@@ -170,6 +170,11 @@ function projectCard(p, i) {
         <span class="path">/projects/${esc(p.slug)}</span>
       </span>
     </span>
+    ${
+      p.image
+        ? `<span class="card-thumb"><img src="${esc(p.image)}" alt="" loading="lazy" width="320" height="200"></span>`
+        : `<span class="card-thumb card-thumb-empty" aria-hidden="true">${icon(p.icon)}</span>`
+    }
     ${icon('arrowRight', 'icon card-arrow')}
   </a>
 </li>`;
@@ -177,7 +182,7 @@ function projectCard(p, i) {
 
 function visual(p) {
   if (p.image) {
-    return `<figure class="visual"><img src="${esc(p.image)}" alt="Screenshot of ${esc(p.title)}" loading="lazy"></figure>`;
+    return `<figure class="visual"><img src="${esc(p.image)}" alt="${esc(p.imageAlt || `Screenshot of ${p.title}`)}" loading="lazy"></figure>`;
   }
   return `<figure class="visual visual-placeholder" aria-label="Screenshot coming soon">
   ${icon(p.icon, 'icon visual-icon')}
@@ -277,7 +282,7 @@ function projectPage(p, i) {
 
   const liveLink = p.liveUrl
     ? `<a class="btn btn-primary" href="${esc(p.liveUrl)}" target="_blank" rel="noopener noreferrer">Open live project ${icon('externalLink')}</a>`
-    : `<span class="btn btn-disabled" aria-disabled="true">Live link coming soon</span>`;
+    : `<span class="btn btn-disabled" aria-disabled="true">${esc(p.liveNote || 'Live link coming soon')}</span>`;
 
   const body = `
 <article class="project">
