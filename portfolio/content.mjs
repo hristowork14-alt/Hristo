@@ -12,6 +12,9 @@ export const site = {
   // TODO: set to the custom domain once bought (e.g. 'https://hristoportfolio.com'). Used for social-preview URLs.
   url: null,
 
+  // Home-page headline; `highlight` is drawn in the aurora gradient.
+  headline: { before: 'I turn ideas into', highlight: 'working AI agents', after: '& automations.' },
+
   intro:
     "I'm Hristo — I build AI agents and tools using Claude and Claude Code, and automations with n8n. I don't write code by hand; I build fast, working products entirely with AI-native tools, and I'm looking for real projects to take on next.",
 
@@ -40,7 +43,11 @@ export const site = {
     { name: 'n8n', use: 'workflow automation' },
     { name: 'Lovable', use: 'app prototypes' },
     { name: 'Replit', use: 'app prototypes' },
+    { name: 'Gemini', use: 'AI in n8n workflows' },
     { name: 'Supabase', use: 'database & auth' },
+    { name: 'Neon', use: 'Postgres database' },
+    { name: 'Cloudflare', use: 'hosting & workers' },
+    { name: 'Vercel', use: 'hosting' },
     { name: 'Netlify', use: 'hosting & functions' },
   ],
 
