@@ -382,16 +382,13 @@ isOneToOne: false
           }
           Functions: {
             "can_review":
-{ Args: { "p_book": string }; Returns: boolean
+{ Args: { "p_book": string,"p_user": string }; Returns: boolean
                            },
 "consume_entitlement_download":
 { Args: { "p_default_limit": number,"p_entitlement": string }; Returns: number
                            },
 "has_active_subscription":
 { Args: { "p_user": string }; Returns: boolean
-                           },
-"is_admin":
-{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "setting_int":
 { Args: { "p_default": number,"p_key": string }; Returns: number

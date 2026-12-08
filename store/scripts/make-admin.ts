@@ -7,14 +7,13 @@
  * The person must have signed up on the site first.
  */
 import { config } from "dotenv";
-import { createClient } from "@supabase/supabase-js";
+import { neon } from "@neondatabase/serverless";
 
 config({ path: ".env.local" });
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!url || !key) {
-  console.error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local");
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error("Missing DATABASE_URL in .env.local");
   process.exit(1);
 }
 
@@ -26,14 +25,18 @@ if (!email) {
 }
 
 (async () => {
-  const db = createClient(url, key, { auth: { persistSession: false } });
-  const { data, error } = await db.from("profiles").update({ role: remove ? "customer" : "admin" }).ilike("email", email).select("email, role");
-  if (error) throw error;
-  if (!data?.length) {
+  const sql = neon(url);
+  const users = await sql`select id, email, name from neon_auth."user" where lower(email) = ${email} limit 1`;
+  if (!users.length) {
     console.error(`No account found for ${email}. Sign up on the site first, then run this again.`);
     process.exit(1);
   }
-  console.log(`${data[0].email} is now ${data[0].role === "admin" ? "an admin" : "a regular customer"}.`);
+  const u = users[0] as { id: string; email: string; name: string | null };
+  const role = remove ? "customer" : "admin";
+  const display = (u.name?.trim() || u.email.split("@")[0]).slice(0, 60);
+  await sql`insert into public.profiles (id, email, display_name, role) values (${u.id}, ${u.email}, ${display}, ${role})
+            on conflict (id) do update set role = excluded.role, email = excluded.email`;
+  console.log(`${u.email} is now ${role === "admin" ? "an admin" : "a regular customer"}.`);
 })().catch((e) => {
   console.error(e);
   process.exit(1);

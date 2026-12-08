@@ -1,5 +1,5 @@
 /**
- * Loads the 8 demo books and 2 demo bundles into Supabase, with covers,
+ * Loads the 8 demo books and 2 demo bundles into the database (Neon), with covers,
  * placeholder PDFs and auto-generated free samples.
  *
  *   npm run seed              add or refresh the demo catalog
@@ -9,7 +9,7 @@ import { config } from "dotenv";
 import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { createClient } from "@supabase/supabase-js";
+import { configFromEnv, createDb } from "../src/lib/db/core";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { brand } from "../src/config/brand";
 import { buildSamplePdf } from "../src/lib/pdf/sample";
@@ -17,14 +17,14 @@ import { seedBooks, seedBundles, type SeedBook } from "./seed-catalog";
 
 config({ path: ".env.local" });
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-if (!url || !key) {
-  console.error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local");
+let db: ReturnType<typeof createDb>;
+try {
+  db = createDb(configFromEnv());
+} catch (e) {
+  console.error((e as Error).message, "— check .env.local");
   process.exit(1);
 }
-const db = createClient(url, key, { auth: { persistSession: false } });
 
 const LOREM =
   "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum".split(

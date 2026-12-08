@@ -1,8 +1,6 @@
 import type { NextConfig } from "next";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL)
-  : null;
+const storageUrl = process.env.NEXT_PUBLIC_STORAGE_URL ? new URL(process.env.NEXT_PUBLIC_STORAGE_URL) : null;
 
 const nextConfig: NextConfig = {
   // Every page here depends on the visitor (currency, sign-in), so we use
@@ -22,20 +20,10 @@ const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
-      { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
-      ...(supabaseUrl
-        ? [
-            {
-              protocol: supabaseUrl.protocol.replace(":", "") as "http" | "https",
-              hostname: supabaseUrl.hostname,
-              port: supabaseUrl.port,
-              pathname: "/storage/v1/object/public/**",
-            },
-          ]
-        : []),
+      // Book covers in Neon Object Storage (public bucket only).
+      { protocol: "https", hostname: "*.storage.c-8.us-east-1.aws.neon.tech", pathname: "/public/covers/**" },
+      ...(storageUrl ? [{ protocol: "https" as const, hostname: storageUrl.hostname, pathname: "/public/covers/**" }] : []),
     ],
-    // Local Supabase runs on 127.0.0.1; allow the optimizer to fetch it in development.
-    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production" || process.env.ALLOW_LOCAL_IMAGES === "1",
   },
   async headers() {
     return [

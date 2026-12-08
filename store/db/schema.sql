@@ -1,72 +1,21 @@
 -- =====================================================================
 -- Ebook store: core schema, row-level security and storage buckets.
--- Safe to run on a brand-new Supabase project (local or hosted).
+-- For a Neon project with Managed Better Auth (users live in neon_auth."user").
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
 -- Profiles & roles
 -- ---------------------------------------------------------------------
 create table public.profiles (
-  id uuid primary key references auth.users (id) on delete cascade,
+  id uuid primary key references neon_auth."user" (id) on delete cascade,
   email text not null,
   display_name text check (char_length(display_name) <= 60),
   role text not null default 'customer' check (role in ('customer', 'admin')),
   created_at timestamptz not null default now()
 );
 
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  insert into public.profiles (id, email, display_name)
-  values (
-    new.id,
-    coalesce(new.email, ''),
-    left(coalesce(
-      new.raw_user_meta_data ->> 'full_name',
-      new.raw_user_meta_data ->> 'name',
-      split_part(coalesce(new.email, 'reader'), '@', 1)
-    ), 60)
-  )
-  on conflict (id) do nothing;
-  return new;
-end;
-$$;
-
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function public.handle_new_user();
-
-create or replace function public.handle_user_email_change()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  update public.profiles set email = coalesce(new.email, email) where id = new.id;
-  return new;
-end;
-$$;
-
-create trigger on_auth_user_email_changed
-  after update of email on auth.users
-  for each row execute function public.handle_user_email_change();
-
-create or replace function public.is_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.profiles where id = auth.uid() and role = 'admin'
-  );
-$$;
+-- Profiles are created by the app the first time a signed-in user is seen
+-- (Neon's login tables don't allow triggers).
 
 -- ---------------------------------------------------------------------
 -- Settings (key/value, admin-editable)
@@ -221,7 +170,7 @@ create table public.discount_codes (
 
 create table public.checkout_sessions (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users (id) on delete cascade,
+  user_id uuid not null references neon_auth."user" (id) on delete cascade,
   email text not null,
   kind text not null check (kind in ('cart', 'subscription')),
   currency text not null check (currency in ('USD', 'EUR')),
@@ -243,7 +192,7 @@ create index checkout_sessions_user_idx on public.checkout_sessions (user_id, cr
 
 create table public.orders (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references auth.users (id) on delete set null,
+  user_id uuid references neon_auth."user" (id) on delete set null,
   email text not null,
   checkout_session_id uuid references public.checkout_sessions (id) on delete set null,
   provider text not null,
@@ -281,7 +230,7 @@ create table public.order_items (
 -- A book a customer owns. Never deleted when a book is unpublished.
 create table public.entitlements (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users (id) on delete cascade,
+  user_id uuid not null references neon_auth."user" (id) on delete cascade,
   book_id uuid not null references public.books (id) on delete restrict,
   order_id uuid references public.orders (id) on delete set null,
   source text not null default 'purchase' check (source in ('purchase', 'bundle', 'admin_grant')),
@@ -294,7 +243,7 @@ create table public.entitlements (
 
 create table public.subscriptions (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references auth.users (id) on delete cascade,
+  user_id uuid references neon_auth."user" (id) on delete cascade,
   email text,
   provider text not null,
   provider_subscription_id text not null,
@@ -338,7 +287,7 @@ $$;
 
 create table public.downloads (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users (id) on delete cascade,
+  user_id uuid not null references neon_auth."user" (id) on delete cascade,
   book_id uuid not null references public.books (id) on delete cascade,
   entitlement_id uuid references public.entitlements (id) on delete set null,
   subscription_id uuid references public.subscriptions (id) on delete set null,
@@ -364,7 +313,7 @@ as $$
   returning download_count;
 $$;
 
-revoke execute on function public.consume_entitlement_download(uuid, int) from public, anon, authenticated;
+revoke execute on function public.consume_entitlement_download(uuid, int) from public;
 
 -- ---------------------------------------------------------------------
 -- Reviews (verified buyers and active members only)
@@ -372,7 +321,7 @@ revoke execute on function public.consume_entitlement_download(uuid, int) from p
 create table public.reviews (
   id uuid primary key default gen_random_uuid(),
   book_id uuid not null references public.books (id) on delete cascade,
-  user_id uuid not null references auth.users (id) on delete cascade,
+  user_id uuid not null references neon_auth."user" (id) on delete cascade,
   rating int not null check (rating between 1 and 5),
   title text check (char_length(title) <= 120),
   body text not null check (char_length(body) between 10 and 4000),
@@ -387,19 +336,19 @@ create index reviews_book_idx on public.reviews (book_id, created_at desc);
 create trigger reviews_touch before update on public.reviews
   for each row execute function public.touch_updated_at();
 
-create or replace function public.can_review(p_book uuid)
+create or replace function public.can_review(p_user uuid, p_book uuid)
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select auth.uid() is not null and (
+  select p_user is not null and (
     exists (
       select 1 from public.entitlements e
-      where e.user_id = auth.uid() and e.book_id = p_book and e.revoked_at is null
+      where e.user_id = p_user and e.book_id = p_book and e.revoked_at is null
     )
-    or public.has_active_subscription(auth.uid())
+    or public.has_active_subscription(p_user)
   );
 $$;
 
@@ -413,6 +362,12 @@ as $$
 declare
   v_name text;
 begin
+  -- Only verified buyers and active members may review. Enforced here so no
+  -- code path can publish a review from anyone else.
+  if not public.can_review(new.user_id, new.book_id) then
+    raise exception 'Only readers who own this book or have an active membership can review it.'
+      using errcode = '42501';
+  end if;
   select coalesce(nullif(trim(display_name), ''), 'Verified reader')
     into v_name
     from public.profiles where id = new.user_id;
@@ -482,119 +437,54 @@ left join lateral (
 ) r on true;
 
 -- ---------------------------------------------------------------------
--- Row-level security
+-- Access control
+-- Browsers never query the database directly. Only the store's server does,
+-- through the Neon Data API with short-lived tokens it signs itself for the
+-- "service_role" role. Every table has row-level security on, and the only
+-- policy lets service_role through; the authenticated and anonymous roles get
+-- no grants at all.
 -- ---------------------------------------------------------------------
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then
+    create role service_role nologin;
+  end if;
+end $$;
+grant service_role to authenticator;
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
 alter table public.profiles enable row level security;
+create policy service_all on public.profiles for all to service_role using (true) with check (true);
 alter table public.settings enable row level security;
+create policy service_all on public.settings for all to service_role using (true) with check (true);
 alter table public.genres enable row level security;
+create policy service_all on public.genres for all to service_role using (true) with check (true);
 alter table public.books enable row level security;
+create policy service_all on public.books for all to service_role using (true) with check (true);
 alter table public.bundles enable row level security;
+create policy service_all on public.bundles for all to service_role using (true) with check (true);
 alter table public.bundle_items enable row level security;
+create policy service_all on public.bundle_items for all to service_role using (true) with check (true);
 alter table public.discount_codes enable row level security;
+create policy service_all on public.discount_codes for all to service_role using (true) with check (true);
 alter table public.checkout_sessions enable row level security;
+create policy service_all on public.checkout_sessions for all to service_role using (true) with check (true);
 alter table public.orders enable row level security;
+create policy service_all on public.orders for all to service_role using (true) with check (true);
 alter table public.order_items enable row level security;
+create policy service_all on public.order_items for all to service_role using (true) with check (true);
 alter table public.entitlements enable row level security;
+create policy service_all on public.entitlements for all to service_role using (true) with check (true);
 alter table public.subscriptions enable row level security;
+create policy service_all on public.subscriptions for all to service_role using (true) with check (true);
 alter table public.downloads enable row level security;
+create policy service_all on public.downloads for all to service_role using (true) with check (true);
 alter table public.reviews enable row level security;
+create policy service_all on public.reviews for all to service_role using (true) with check (true);
 alter table public.contact_messages enable row level security;
+create policy service_all on public.contact_messages for all to service_role using (true) with check (true);
 alter table public.webhook_events enable row level security;
-
--- profiles: read own (admins read all); users may only change display_name.
-create policy profiles_select on public.profiles for select
-  using (id = auth.uid() or public.is_admin());
-create policy profiles_update_own on public.profiles for update
-  using (id = auth.uid()) with check (id = auth.uid());
-revoke update on public.profiles from anon, authenticated;
-grant update (display_name) on public.profiles to authenticated;
-
--- settings: admins only (the server reads them with the service key).
-create policy settings_admin_all on public.settings for all
-  using (public.is_admin()) with check (public.is_admin());
-
--- genres: public read, admin write.
-create policy genres_read on public.genres for select using (true);
-create policy genres_admin on public.genres for all
-  using (public.is_admin()) with check (public.is_admin());
-
--- books & bundles: public sees published; admins see and edit all.
-create policy books_read on public.books for select
-  using (is_published or public.is_admin());
-create policy books_admin on public.books for all
-  using (public.is_admin()) with check (public.is_admin());
-
-create policy bundles_read on public.bundles for select
-  using (is_published or public.is_admin());
-create policy bundles_admin on public.bundles for all
-  using (public.is_admin()) with check (public.is_admin());
-
-create policy bundle_items_read on public.bundle_items for select
-  using (
-    public.is_admin() or exists (
-      select 1 from public.bundles b where b.id = bundle_id and b.is_published
-    )
-  );
-create policy bundle_items_admin on public.bundle_items for all
-  using (public.is_admin()) with check (public.is_admin());
-
--- discount codes: admins only (validated server-side with the service key).
-create policy discount_admin on public.discount_codes for all
-  using (public.is_admin()) with check (public.is_admin());
-
--- checkout sessions, orders, entitlements, subscriptions, downloads:
--- owners can read their own rows; admins read all. Writes happen only on
--- the server with the service key (webhooks, download route).
-create policy checkout_sessions_read on public.checkout_sessions for select
-  using (user_id = auth.uid() or public.is_admin());
-
-create policy orders_read on public.orders for select
-  using (user_id = auth.uid() or public.is_admin());
-
-create policy order_items_read on public.order_items for select
-  using (
-    public.is_admin() or exists (
-      select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid()
-    )
-  );
-
-create policy entitlements_read on public.entitlements for select
-  using (user_id = auth.uid() or public.is_admin());
-create policy entitlements_admin on public.entitlements for update
-  using (public.is_admin()) with check (public.is_admin());
-
-create policy subscriptions_read on public.subscriptions for select
-  using (user_id = auth.uid() or public.is_admin());
-
-create policy downloads_read on public.downloads for select
-  using (user_id = auth.uid() or public.is_admin());
-
--- reviews: anyone can read; verified buyers/members write their own;
--- admins can delete any review.
-create policy reviews_read on public.reviews for select using (true);
-create policy reviews_insert on public.reviews for insert
-  with check (user_id = auth.uid() and public.can_review(book_id));
-create policy reviews_update_own on public.reviews for update
-  using (user_id = auth.uid()) with check (user_id = auth.uid() and public.can_review(book_id));
-create policy reviews_delete on public.reviews for delete
-  using (user_id = auth.uid() or public.is_admin());
-
--- contact messages & webhook log: admins read; server inserts.
-create policy contact_admin_read on public.contact_messages for select
-  using (public.is_admin());
-create policy webhook_admin_read on public.webhook_events for select
-  using (public.is_admin());
-
-grant select on public.catalog_books to anon, authenticated;
-
--- ---------------------------------------------------------------------
--- Storage buckets
--- covers: public images. books/samples/deliveries: private, served only
--- through the server (short-lived signed links).
--- ---------------------------------------------------------------------
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
-  ('covers', 'covers', true, 10485760, array['image/webp', 'image/png', 'image/jpeg', 'image/avif']),
-  ('books', 'books', false, 52428800, array['application/pdf']),
-  ('samples', 'samples', false, 52428800, array['application/pdf']),
-  ('deliveries', 'deliveries', false, 52428800, array['application/pdf'])
-on conflict (id) do nothing;
+create policy service_all on public.webhook_events for all to service_role using (true) with check (true);
+revoke all on all tables in schema public from anonymous, authenticated;

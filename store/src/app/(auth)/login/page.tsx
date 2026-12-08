@@ -23,6 +23,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <p role="alert" className="mb-4 rounded-xl border border-danger/40 px-4 py-3 text-sm text-danger">
           That link is invalid or has expired. Please try again.
         </p>
+      ) : sp.reset === "done" ? (
+        <p role="status" className="mb-4 rounded-xl border border-gold/40 px-4 py-3 text-sm text-ink">
+          Your password has been changed. Please sign in with the new one.
+        </p>
       ) : null}
       <GoogleButton next={next} />
       <div className="my-6 flex items-center gap-4 text-xs font-semibold uppercase tracking-[0.16em] text-faint" aria-hidden>

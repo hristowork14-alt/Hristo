@@ -37,7 +37,7 @@ export async function createUploadUrl(kind: "cover" | "pdf", filename: string) {
   const path = `uploads/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
   const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(path);
   if (error || !data) throw new Error(error?.message ?? "Could not create upload URL");
-  return { bucket, path: data.path, token: data.token };
+  return { bucket, path: data.path, signedUrl: data.signedUrl };
 }
 
 /* ── Books ───────────────────────────────────────────────────────────── */

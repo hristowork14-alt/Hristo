@@ -3,9 +3,8 @@
 import { FileUp, Loader2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { createUploadUrl, inspectPdfAction } from "@/app/admin/actions";
-import { createClient } from "@/lib/supabase/client";
 
-/** Uploads straight to Supabase Storage with a one-time signed URL, then stores the path in a hidden input. */
+/** Uploads straight to file storage with a one-time signed URL, then stores the path in a hidden input. */
 export function FileUpload({ kind, name, initialPath, label, help, onUploaded }: { kind: "cover" | "pdf"; name: string; initialPath: string | null; label: string; help?: string; onUploaded?: (path: string) => void }) {
   const [path, setPath] = useState(initialPath ?? "");
   const [busy, setBusy] = useState(false);
@@ -23,9 +22,9 @@ export function FileUpload({ kind, name, initialPath, label, help, onUploaded }:
     if (file.size > (kind === "cover" ? 10 * 1024 * 1024 : max)) return setErr(`That file is too large (max ${kind === "cover" ? "10" : "50"} MB).`);
     setBusy(true);
     try {
-      const { bucket, path: p, token } = await createUploadUrl(kind, file.name);
-      const { error } = await createClient().storage.from(bucket).uploadToSignedUrl(p, token, file, { contentType: file.type });
-      if (error) throw error;
+      const { path: p, signedUrl } = await createUploadUrl(kind, file.name);
+      const res = await fetch(signedUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+      if (!res.ok) throw new Error(`Upload failed (${res.status}). Please try again.`);
       setPath(p);
       onUploaded?.(p);
       if (kind === "pdf") {

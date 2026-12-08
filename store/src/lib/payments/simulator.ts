@@ -5,14 +5,15 @@ import { stripeClient, verifyStripeWebhook, mapStripeEvent } from "@/lib/payment
 import type { PaymentProvider } from "@/lib/payments/types";
 
 /**
- * LOCAL PAYMENT SIMULATOR (development only).
- * Shows a fake checkout page on this computer and, when you click "Pay",
- * sends Stripe-shaped, correctly signed webhooks to /api/webhooks/stripe —
- * the exact same code path real Stripe payments use. It refuses to run
- * anywhere except localhost.
+ * PAYMENT SIMULATOR (test mode).
+ * Shows a fake checkout page and, when you click "Pay", sends Stripe-shaped,
+ * correctly signed webhooks to /api/webhooks/stripe — the exact same code path
+ * real Stripe payments use. It runs on localhost, or on a hosted preview only
+ * when ALLOW_PAYMENT_SIMULATOR=true is set (never set that on a live shop).
  */
 export function simulatorAllowed(host: string | null | undefined) {
   if (env.paymentsProvider !== "simulator") return false;
+  if (process.env.ALLOW_PAYMENT_SIMULATOR === "true") return true;
   if (process.env.VERCEL) return false;
   const h = (host ?? "").split(":")[0];
   return h === "localhost" || h === "127.0.0.1";

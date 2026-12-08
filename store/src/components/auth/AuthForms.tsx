@@ -105,10 +105,11 @@ export function ForgotPasswordForm() {
   );
 }
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState(resetPasswordAction, {});
   return (
     <form action={action} className="space-y-4" noValidate>
+      <input type="hidden" name="token" value={token} />
       <label className="block">
         <span className="label">New password</span>
         <input name="password" type="password" autoComplete="new-password" required minLength={8} className="field mt-2" />

@@ -5,7 +5,6 @@ import { z } from "zod";
 import { getUser, getProfile } from "@/lib/auth";
 import { CATALOG_TAG } from "@/lib/data/catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 
 export type ReviewState = { ok: boolean; error?: string; message?: string };
 
@@ -17,7 +16,7 @@ const ReviewSchema = z.object({
   body: z.string().trim().min(10, "Please write at least a sentence (10+ characters).").max(4000, "Please keep it under 4,000 characters."),
 });
 
-/** Publishes a review instantly. The database only accepts it from verified buyers or active members (RLS + can_review). */
+/** Publishes a review instantly. The database only accepts it from verified buyers or active members (checked inside the database by can_review). */
 export async function submitReview(_prev: ReviewState, formData: FormData): Promise<ReviewState> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in to write a review." };
@@ -31,8 +30,9 @@ export async function submitReview(_prev: ReviewState, formData: FormData): Prom
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check your review." };
   const { bookId, slug, rating, title, body } = parsed.data;
 
-  const supabase = await createClient();
-  const { error } = await supabase
+  await getProfile(); // the review shows the reader's display name from their profile
+  const db = createAdminClient();
+  const { error } = await db
     .from("reviews")
     .upsert({ book_id: bookId, user_id: user.id, rating, title: title || null, body }, { onConflict: "book_id,user_id" });
   if (error) {
@@ -56,8 +56,8 @@ export async function deleteReview(reviewId: string, slug?: string) {
     const admin = createAdminClient();
     await admin.from("reviews").delete().eq("id", id);
   } else {
-    const supabase = await createClient();
-    await supabase.from("reviews").delete().eq("id", id).eq("user_id", user.id);
+    const db = createAdminClient();
+    await db.from("reviews").delete().eq("id", id).eq("user_id", user.id);
   }
   updateTag(CATALOG_TAG);
   if (slug) revalidatePath(`/books/${slug}`);

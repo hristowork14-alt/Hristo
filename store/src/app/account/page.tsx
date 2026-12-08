@@ -22,7 +22,6 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
     .order("created_at", { ascending: false })
     .limit(50);
   const active = sub ? isSubscriptionActive(sub) : false;
-  const viaGoogle = user.app_metadata?.provider === "google";
 
   return (
     <div className="container-luxe pb-28 pt-32 md:pt-40">
@@ -46,11 +45,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
             <NameForm name={profile?.display_name ?? ""} />
           </div>
           <div className="mt-8 flex flex-wrap gap-3 border-t border-line pt-6">
-            {!viaGoogle ? (
-              <TLink href="/reset-password" className="btn btn-ghost">
-                Change password
-              </TLink>
-            ) : null}
+            <TLink href="/forgot-password" className="btn btn-ghost">
+              Change password
+            </TLink>
             <form action="/auth/signout" method="post">
               <button type="submit" className="btn btn-ghost">
                 <LogOut className="h-4 w-4" aria-hidden /> Sign out

@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { getSubscription } from "@/lib/data/library";
 import { env } from "@/lib/env";
 import { getPaymentProvider } from "@/lib/payments";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export type NameState = { ok?: boolean; error?: string };
 
@@ -16,8 +16,8 @@ export async function updateNameAction(_prev: NameState, form: FormData): Promis
   const user = await requireUser("/account");
   const parsed = z.string().trim().min(1, "Please enter a name.").max(60, "Please use a shorter name.").safeParse(form.get("display_name"));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const supabase = await createClient();
-  const { error } = await supabase.from("profiles").update({ display_name: parsed.data }).eq("id", user.id);
+  const db = createAdminClient();
+  const { error } = await db.from("profiles").update({ display_name: parsed.data }).eq("id", user.id);
   if (error) return { error: "Could not save your name." };
   revalidatePath("/account");
   return { ok: true };

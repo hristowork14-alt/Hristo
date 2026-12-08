@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { env } from "@/lib/env";
-import { createClient } from "@/lib/supabase/server";
+import { neonAuth } from "@/lib/neon-auth";
 import { safeNext } from "@/lib/utils";
 
 export type AuthState = { error?: string; message?: string; email?: string };
@@ -20,12 +20,16 @@ async function origin() {
 const Email = z.email("Please enter a valid email address.").max(254);
 const Password = z.string().min(8, "Use at least 8 characters.").max(72, "Use at most 72 characters.");
 
-function friendly(message: string) {
-  if (/invalid login credentials/i.test(message)) return "That email and password don't match. Please try again.";
+type AuthErr = { message?: string; code?: string; status?: number } | null | undefined;
+
+function friendly(err: AuthErr) {
+  const message = `${err?.code ?? ""} ${err?.message ?? ""}`;
+  if (/invalid[_ ]email[_ ]or[_ ]password|invalid login credentials|credential account not found/i.test(message)) return "That email and password don't match. Please try again.";
   if (/email not confirmed/i.test(message)) return "Please confirm your email first — check your inbox for our link.";
-  if (/already registered|already exists/i.test(message)) return "An account with this email already exists. Try signing in instead.";
-  if (/rate limit|too many/i.test(message)) return "Too many attempts. Please wait a minute and try again.";
-  if (/weak|pwned|leaked/i.test(message)) return "That password is too easy to guess. Please choose a stronger one.";
+  if (/already registered|already exists|user_already_exists/i.test(message)) return "An account with this email already exists. Try signing in instead.";
+  if (/invalid[_ ]token|token expired/i.test(message)) return "Your reset link has expired. Please request a new one.";
+  if (/rate limit|too many/i.test(message) || err?.status === 429) return "Too many attempts. Please wait a minute and try again.";
+  if (/weak|pwned|leaked|password[_ ]too[_ ]short/i.test(message)) return "That password is too easy to guess. Please choose a stronger one.";
   return "Something went wrong. Please try again.";
 }
 
@@ -33,9 +37,8 @@ export async function signInAction(_prev: AuthState, form: FormData): Promise<Au
   const email = String(form.get("email") ?? "").trim();
   const parsed = z.object({ email: Email, password: z.string().min(1, "Please enter your password.") }).safeParse({ email, password: form.get("password") });
   if (!parsed.success) return { error: parsed.error.issues[0].message, email };
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error) return { error: friendly(error.message), email };
+  const { error } = await neonAuth.signIn.email({ email: parsed.data.email, password: parsed.data.password });
+  if (error) return { error: friendly(error), email };
   redirect(safeNext(String(form.get("next") ?? "")));
 }
 
@@ -51,53 +54,35 @@ export async function signUpAction(_prev: AuthState, form: FormData): Promise<Au
     .safeParse({ name: form.get("name") || undefined, email, password: form.get("password"), terms: form.get("terms") });
   if (!parsed.success) return { error: parsed.error.issues[0].message, email };
   const next = safeNext(String(form.get("next") ?? ""));
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
+  const { error } = await neonAuth.signUp.email({
     email: parsed.data.email,
     password: parsed.data.password,
-    options: {
-      data: parsed.data.name ? { display_name: parsed.data.name, full_name: parsed.data.name } : undefined,
-      emailRedirectTo: `${await origin()}/auth/confirm?next=${encodeURIComponent(next)}`,
-    },
+    name: parsed.data.name || parsed.data.email.split("@")[0],
   });
-  if (error) return { error: friendly(error.message), email };
-  if (!data.session) {
-    return { message: `We've sent a confirmation link to ${parsed.data.email}. Open it to finish creating your account.`, email };
-  }
+  if (error) return { error: friendly(error), email };
   redirect(next);
-}
-
-export async function googleSignInAction(form: FormData) {
-  const next = safeNext(String(form.get("next") ?? ""));
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}`, queryParams: { prompt: "select_account" } },
-  });
-  if (error || !data.url) redirect(`/login?error=google&next=${encodeURIComponent(next)}`);
-  redirect(data.url);
 }
 
 export async function forgotPasswordAction(_prev: AuthState, form: FormData): Promise<AuthState> {
   const email = String(form.get("email") ?? "").trim();
   const parsed = Email.safeParse(email);
   if (!parsed.success) return { error: parsed.error.issues[0].message, email };
-  const supabase = await createClient();
-  await supabase.auth.resetPasswordForEmail(parsed.data, { redirectTo: `${await origin()}/auth/confirm?next=/reset-password` });
+  const { error } = await neonAuth.requestPasswordReset({ email: parsed.data, redirectTo: `${await origin()}/reset-password` });
+  if (error) console.warn("[auth] reset request", error.message);
   // Same answer whether or not the account exists (no account enumeration).
   return { message: "If an account exists for that email, a reset link is on its way. It expires in one hour.", email };
 }
 
 export async function resetPasswordAction(_prev: AuthState, form: FormData): Promise<AuthState> {
   const parsed = z
-    .object({ password: Password, confirm: z.string() })
+    .object({ password: Password, confirm: z.string(), token: z.string().min(1) })
     .refine((v) => v.password === v.confirm, { message: "The two passwords don't match." })
-    .safeParse({ password: form.get("password"), confirm: form.get("confirm") });
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const supabase = await createClient();
-  const { data: user } = await supabase.auth.getUser();
-  if (!user.user) return { error: "Your reset link has expired. Please request a new one." };
-  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
-  if (error) return { error: friendly(error.message) };
-  redirect("/library?password=updated");
+    .safeParse({ password: form.get("password"), confirm: form.get("confirm"), token: form.get("token") });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue.path[0] === "token" ? "Your reset link has expired. Please request a new one." : issue.message };
+  }
+  const { error } = await neonAuth.resetPassword({ newPassword: parsed.data.password, token: parsed.data.token });
+  if (error) return { error: friendly(error) };
+  redirect("/login?reset=done");
 }

@@ -9,8 +9,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 async function originOrThrow() {
   const h = await headers();
   const host = h.get("host");
-  if (!simulatorAllowed(host)) throw new Error("The payment simulator only runs on localhost.");
-  return `http://${host}`;
+  if (!simulatorAllowed(host)) throw new Error("The payment simulator is turned off here.");
+  const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? "");
+  return `${local ? "http" : "https"}://${host}`;
 }
 
 export async function simulatePayAction(sessionId: string) {

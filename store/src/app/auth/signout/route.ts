@@ -1,8 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { neonAuth } from "@/lib/neon-auth";
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  try {
+    await neonAuth.signOut();
+  } catch (e) {
+    console.warn("[auth] sign-out", e);
+  }
   return NextResponse.redirect(new URL("/", req.nextUrl.origin), { status: 303 });
 }

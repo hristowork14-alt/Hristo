@@ -1,33 +1,19 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/database.types";
-import { env } from "@/lib/env";
+import { configFromEnv, createDb, type Db } from "@/lib/db/core";
 
-let cached: ReturnType<typeof createClient<Database>> | null = null;
+let cached: Db | null = null;
 
 /**
- * Service-role client. Bypasses row-level security, so only use it in
- * trusted server code (webhooks, downloads, admin actions after a role check).
+ * Server-side database + storage client (Neon). It has full access, so only use
+ * it in trusted server code, after checking who the visitor is.
+ * (The folder keeps its old name so existing imports stay unchanged.)
  */
 export function createAdminClient() {
-  if (!env.supabaseServiceKey) {
-    throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing from .env.local.");
-  }
-  if (!cached) {
-    cached = createClient<Database>(env.supabaseUrl, env.supabaseServiceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-  }
+  cached ??= createDb(configFromEnv());
   return cached;
 }
 
-/** Anonymous client without cookies — for public catalog reads. */
-let anon: ReturnType<typeof createClient<Database>> | null = null;
+/** Catalog reads. Same client: published-only filtering happens in the queries. */
 export function createPublicClient() {
-  if (!anon) {
-    anon = createClient<Database>(env.supabaseUrl, env.supabaseAnonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-  }
-  return anon;
+  return createAdminClient();
 }

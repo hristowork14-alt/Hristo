@@ -1,29 +1,47 @@
 import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { neonAuth } from "@/lib/neon-auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 
-export const getUser = cache(async () => {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  return data.user ?? null;
+export type AppUser = { id: string; email: string; name: string | null };
+
+export const getUser = cache(async (): Promise<AppUser | null> => {
+  try {
+    const { data } = await neonAuth.getSession();
+    const u = data?.user;
+    if (!u?.id || !u.email) return null;
+    return { id: u.id, email: u.email, name: u.name || null };
+  } catch (e) {
+    console.warn("[auth] session lookup failed", e);
+    return null;
+  }
 });
 
+/** Our own profile row (display name + role). Created on first use. */
 export const getProfile = cache(async () => {
   const user = await getUser();
   if (!user) return null;
-  const supabase = await createClient();
-  const { data } = await supabase
+  const db = createAdminClient();
+  const { data } = await db.from("profiles").select("id, email, display_name, role, created_at").eq("id", user.id).maybeSingle();
+  if (data) {
+    if (data.email !== user.email) await db.from("profiles").update({ email: user.email }).eq("id", user.id);
+    return { ...data, email: user.email };
+  }
+  const display = (user.name?.trim() || user.email.split("@")[0]).slice(0, 60);
+  const { data: created, error } = await db
     .from("profiles")
+    .upsert({ id: user.id, email: user.email, display_name: display }, { onConflict: "id" })
     .select("id, email, display_name, role, created_at")
-    .eq("id", user.id)
-    .maybeSingle();
-  return data;
+    .single();
+  if (error) console.warn("[auth] could not create profile", error.message);
+  return created ?? null;
 });
 
 export async function requireUser(next = "/library") {
   const user = await getUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
+  await getProfile(); // make sure the profile row exists before orders/downloads reference it
   return user;
 }
 
