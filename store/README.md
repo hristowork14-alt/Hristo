@@ -2,35 +2,29 @@
 
 A premium online store for AI-written ebooks (PDF). Single books, bundles and a monthly membership, a free sample reader, watermarked downloads, reviews from verified buyers only, and an admin panel.
 
-Everything here runs **on your own computer**. Nothing is deployed.
+## Open it
+
+**Live link: https://novellum-store.vercel.app** — nothing to install. It opens in any browser, on a computer or a phone.
+
+- It runs in **test mode**: checkout opens a fake payment page with a "Pay $… (test)" button. No card is needed and no money moves.
+- **Become an admin:** create an account on the site, then ask for that email to be made admin (or run `npm run make-admin -- you@example.com` from this folder). Then open `/admin`.
+- Hosting is on **Vercel's free Hobby plan**, which is for non-commercial use. Before taking real payments, move to Vercel Pro (or another host) and switch to real Stripe.
 
 ---
 
-## Start it (3 steps)
+## Run it on a computer (optional, for developers)
 
-You need two free programs installed once: **Node.js** (the "LTS" version from [nodejs.org](https://nodejs.org)) and **Docker Desktop** ([docker.com](https://www.docker.com/products/docker-desktop/)). Open Docker Desktop and leave it running.
+You need **Node.js** (the "LTS" version from [nodejs.org](https://nodejs.org)). The data lives in the hosted Neon database, so there is no local database to start.
 
-Then, in a terminal, inside this `store` folder:
-
-1. `npm run setup` — installs everything, starts the local database, writes the settings file and loads 8 sample books. The first run takes a few minutes.
-2. `npm run dev` — starts the store.
-3. Open **http://localhost:3000**.
-
-To get into the admin panel, create an account on the site, then run:
-
-```bash
-npm run make-admin -- you@example.com
-```
-
-Then open **http://localhost:3000/admin**. To remove someone's admin rights, add `--remove` at the end.
-
-Next time you only need `npm run dev` (with Docker Desktop open). To stop the local database: `npm run db:stop`.
+1. Copy `.env.example` to `.env.local` and fill in the Neon values (Neon console → the project → Connect, Auth, Data API and Storage).
+2. `npm run setup` — installs everything, creates the tables if needed and loads the 8 sample books.
+3. `npm run dev`, then open **http://localhost:3000**.
 
 ---
 
 ## Trying a purchase without a payment account
 
-Out of the box the store uses a **payment simulator** (`PAYMENTS_PROVIDER=simulator` in `.env.local`). Checkout opens a fake payment page with a "Pay $… (test)" button. No card and no Stripe account are needed, and it only works on `localhost`.
+Out of the box the store uses a **payment simulator** (`PAYMENTS_PROVIDER=simulator` in `.env.local`). Checkout opens a fake payment page with a "Pay $… (test)" button. No card and no Stripe account are needed. It works on `localhost`, and on a hosted preview only when `ALLOW_PAYMENT_SIMULATOR=true` is set. Never set that on a live shop.
 
 The simulator imitates exactly what Stripe does:
 
@@ -40,9 +34,9 @@ The simulator imitates exactly what Stripe does:
 
 The simulator signs its messages with the same method Stripe uses, so the real webhook code path is exercised.
 
-On `/dev/subscription` (local only) you can cancel, resume or end a test membership to see what members experience.
+On `/dev/subscription` (test mode only) you can cancel, resume or end a test membership to see what members experience.
 
-**Emails.** Without a Resend key, every email (receipts, "book ready", membership started or cancelled, contact form) is saved as a file in the `.outbox` folder instead of being sent.
+**Emails.** Without a Resend key, emails (receipts, "book ready", membership started or cancelled, contact form) are saved as files in the `.outbox` folder on a computer. On the hosted site they are skipped and only logged. Contact messages are always saved in the database and shown in the admin panel.
 
 ### Switching to real Stripe test mode
 
@@ -79,10 +73,11 @@ Payments use **Stripe Managed Payments**: Stripe acts as the merchant of record 
 ## How it fits together
 
 - **Next.js 16** (App Router, TypeScript, Tailwind CSS 4). Pages are in `src/app`, building blocks in `src/components`.
-- **Supabase** (`supabase/migrations`) provides:
-  - the Postgres database, with row-level security so every person can only read their own orders, library and downloads;
-  - login (email and password, or Google);
-  - private file storage for book PDFs. Only the server can read the PDFs.
+- **Neon** (free plan) provides:
+  - the Postgres database (`db/schema.sql`). Only our server can read or write it: it signs a short-lived token for each request, and the database refuses every other caller. Rules such as "only buyers can review" are enforced inside the database too;
+  - login with **Neon Auth** (email and password, or Google);
+  - file storage: covers are public, book PDFs and personal copies are private and only the server can read them.
+- **Vercel** hosts the site.
 - **Downloads** (`src/lib/books/delivery.ts`):
   - every download is generated on request, with the buyer's email stamped on every page (pdf-lib);
   - the file is served through a private link that expires after 2 minutes;
@@ -103,9 +98,8 @@ Payments use **Stripe Managed Payments**: Stripe acts as the merchant of record 
 | `npm run dev` | Run the store at http://localhost:3000 |
 | `npm run build` | Production build, as a check before deploying |
 | `npm run lint` / `npm run typecheck` | Code checks |
-| `npm run db:start` / `npm run db:stop` | Start or stop the local database |
-| `npm run db:reset` | Wipe the local database and rebuild it (then run `npm run seed`) |
+| `npm run db:apply` | Create the database tables in an empty Neon database |
 | `npm run seed` / `npm run seed:remove` | Add or remove the sample books |
 | `npm run make-admin -- email [--remove]` | Give or take away admin rights |
 
-Local database dashboard (while it's running): http://127.0.0.1:54323
+Database dashboard: [console.neon.tech](https://console.neon.tech) → your Neon project.
