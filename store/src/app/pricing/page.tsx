@@ -60,7 +60,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
 
       <section aria-labelledby="plan" className="container-luxe mt-16">
         <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[1fr_400px]">
-          <div className="glass rounded-[32px] p-8 md:p-10" data-reveal>
+          <div className="glass relative rounded-[32px] p-8 md:p-10" data-reveal data-tilt>
             <h2 id="plan" className="font-display text-2xl font-bold text-ink">
               What’s included
             </h2>

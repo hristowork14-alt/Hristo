@@ -8,6 +8,7 @@ import { CookieNotice } from "@/components/layout/CookieNotice";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { CustomCursor } from "@/components/motion/CustomCursor";
+import { InteractionFx } from "@/components/motion/InteractionFx";
 import { MotionProvider } from "@/components/motion/MotionProvider";
 import { PageTurnProvider } from "@/components/motion/PageTurn";
 import { ParticleField } from "@/components/motion/ParticleField";
@@ -56,6 +57,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <SmoothScroll />
           <RevealObserver />
           <CustomCursor />
+          <InteractionFx />
           <PageTurnProvider>
             <CartProvider>
               <Header user={headerUser} currency={currency} />

@@ -106,7 +106,7 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
 
         <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,420px)_1fr] lg:gap-20">
           <div className="mx-auto w-full max-w-[340px] lg:sticky lg:top-32 lg:max-w-none lg:self-start">
-            <TiltCard className="rounded-[6px_14px_14px_6px]" max={10}>
+            <TiltCard className="rounded-[6px_14px_14px_6px]" max={8}>
               <BookCover book={book} priority sizes="(max-width: 1024px) 340px, 420px" />
               <BookBadges book={book} className="pointer-events-none absolute left-4 top-4" />
             </TiltCard>

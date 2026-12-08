@@ -6,7 +6,7 @@ import { useMotion } from "@/components/motion/MotionProvider";
 import { cn } from "@/lib/utils";
 
 /** Card that tilts in 3D toward the cursor with a moving metallic glare (desktop only). */
-export function TiltCard({ children, className, max = 11 }: { children: React.ReactNode; className?: string; max?: number }) {
+export function TiltCard({ children, className, max = 7 }: { children: React.ReactNode; className?: string; max?: number }) {
   const { tier } = useMotion();
   const ref = useRef<HTMLDivElement>(null);
   const px = useMotionValue(0.5);
@@ -17,7 +17,7 @@ export function TiltCard({ children, className, max = 11 }: { children: React.Re
   const rotateX = useTransform(sy, [0, 1], [max, -max]);
   const gx = useTransform(sx, [0, 1], ["0%", "100%"]);
   const gy = useTransform(sy, [0, 1], ["0%", "100%"]);
-  const glare = useMotionTemplate`radial-gradient(circle at ${gx} ${gy}, rgba(255, 244, 214, 0.28), transparent 55%)`;
+  const glare = useMotionTemplate`radial-gradient(circle at ${gx} ${gy}, rgba(243, 217, 139, 0.34), rgba(255, 244, 214, 0.08) 30%, transparent 58%)`;
 
   if (tier !== "full") return <div className={cn("relative", className)}>{children}</div>;
 

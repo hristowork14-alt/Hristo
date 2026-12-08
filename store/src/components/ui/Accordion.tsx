@@ -1,19 +1,59 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Plus } from "lucide-react";
+import {
+  BookOpen,
+  CalendarX,
+  Coins,
+  Download,
+  FileText,
+  GraduationCap,
+  HelpCircle,
+  Infinity as InfinityIcon,
+  Library,
+  Lock,
+  Plus,
+  RotateCcw,
+  Smartphone,
+  Sparkles,
+  Tag,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 import { useId, useState } from "react";
+import { useMotion } from "@/components/motion/MotionProvider";
+import type { FaqIcon } from "@/config/faq";
 import { cn } from "@/lib/utils";
 
-export function Accordion({ items, className }: { items: { q: string; a: string }[]; className?: string }) {
+const ICONS: Record<FaqIcon, LucideIcon> = {
+  file: FileText,
+  sparkles: Sparkles,
+  book: BookOpen,
+  phone: Smartphone,
+  education: GraduationCap,
+  download: Download,
+  user: UserRound,
+  coins: Coins,
+  lock: Lock,
+  tag: Tag,
+  refund: RotateCcw,
+  infinity: InfinityIcon,
+  cancel: CalendarX,
+  library: Library,
+};
+
+export function Accordion({ items, className }: { items: { q: string; a: string; icon?: FaqIcon }[]; className?: string }) {
   const [open, setOpen] = useState<number | null>(0);
+  const { tier } = useMotion();
   const base = useId();
+  const duration = tier === "static" ? 0 : 0.25;
   return (
-    <div className={cn("divide-y divide-line rounded-3xl border border-line bg-surface", className)}>
+    <div className={cn("divide-y divide-line overflow-hidden rounded-3xl border border-line bg-surface", className)}>
       {items.map((item, i) => {
         const isOpen = open === i;
+        const Icon = item.icon ? ICONS[item.icon] : HelpCircle;
         return (
-          <div key={item.q}>
+          <div key={item.q} className={cn("transition-colors duration-300", isOpen && "bg-gold/[0.04]")}>
             <h3>
               <button
                 type="button"
@@ -21,10 +61,21 @@ export function Accordion({ items, className }: { items: { q: string; a: string 
                 aria-expanded={isOpen}
                 aria-controls={`${base}-p-${i}`}
                 onClick={() => setOpen(isOpen ? null : i)}
-                className="flex w-full items-center justify-between gap-6 px-6 py-5 text-left text-base font-semibold text-ink transition hover:text-gold md:px-8 md:text-lg"
+                className="group flex w-full items-center gap-4 px-5 py-5 text-left md:px-7"
               >
-                {item.q}
-                <Plus className={cn("h-5 w-5 shrink-0 text-gold transition-transform duration-300", isOpen && "rotate-45")} aria-hidden />
+                <span
+                  className={cn(
+                    "grid h-10 w-10 shrink-0 place-items-center rounded-full border text-gold transition-colors duration-300",
+                    isOpen ? "border-gold/60 bg-gold/10" : "border-gold/25 group-hover:border-gold/50",
+                  )}
+                >
+                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden />
+                </span>
+                <span className="flex-1 text-base font-bold tracking-tight text-ink transition-colors group-hover:text-gold md:text-lg">{item.q}</span>
+                <Plus
+                  className={cn("h-5 w-5 shrink-0 text-gold transition-transform duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)]", isOpen && "rotate-[135deg]")}
+                  aria-hidden
+                />
               </button>
             </h3>
             <AnimatePresence initial={false}>
@@ -36,10 +87,10 @@ export function Accordion({ items, className }: { items: { q: string; a: string 
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration, ease: [0.22, 1, 0.36, 1] }}
                   className="overflow-hidden"
                 >
-                  <p className="px-6 pb-6 leading-relaxed text-muted md:px-8">{item.a}</p>
+                  <p className="pb-6 pl-[4.75rem] pr-6 leading-relaxed text-muted md:pl-[5.25rem] md:pr-10">{item.a}</p>
                 </motion.div>
               ) : null}
             </AnimatePresence>

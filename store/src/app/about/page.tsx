@@ -38,7 +38,7 @@ export default function AboutPage() {
             { k: "Yours to keep", v: "Purchases never expire. DRM-free PDFs that work on any device." },
             { k: "Fair access", v: "Buy single books, save with bundles, or read everything with a membership." },
           ].map((x) => (
-            <div key={x.k} className="glass rounded-[24px] p-6">
+            <div key={x.k} className="glass relative rounded-[24px] p-6" data-tilt>
               <p className="font-display text-lg font-bold text-ink">{x.k}</p>
               <p className="mt-2 text-muted">{x.v}</p>
             </div>

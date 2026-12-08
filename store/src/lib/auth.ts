@@ -1,18 +1,22 @@
 import "server-only";
 import { cache } from "react";
-import { notFound, redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { neonAuth } from "@/lib/neon-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type AppUser = { id: string; email: string; name: string | null };
 
 export const getUser = cache(async (): Promise<AppUser | null> => {
+  // Reading cookies marks the page as per-visitor (never pre-built as "signed out").
+  await cookies();
   try {
     const { data } = await neonAuth.getSession();
     const u = data?.user;
     if (!u?.id || !u.email) return null;
     return { id: u.id, email: u.email, name: u.name || null };
   } catch (e) {
+    unstable_rethrow(e);
     console.warn("[auth] session lookup failed", e);
     return null;
   }

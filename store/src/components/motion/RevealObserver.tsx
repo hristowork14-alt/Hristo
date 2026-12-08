@@ -18,7 +18,20 @@ export function RevealObserver() {
       },
       { rootMargin: "0px 0px -8% 0px", threshold: 0.05 },
     );
-    const scan = () => document.querySelectorAll("[data-reveal]:not(.is-revealed)").forEach((el) => io.observe(el));
+    // Sections below the fold that have no reveal of their own fade and slide up as a whole.
+    // Pinned or already-animated sections are skipped so scroll-driven layouts stay intact.
+    const tagSections = () => {
+      const fold = window.innerHeight * 0.9;
+      document.querySelectorAll<HTMLElement>("main section:not([data-reveal]):not([data-no-reveal]):not([data-reveal-checked])").forEach((sec) => {
+        sec.dataset.revealChecked = "";
+        if (sec.querySelector("[data-reveal], [data-pin], .hero-pin, canvas") || sec.closest("[data-reveal], [data-pin], .hero-pin")) return;
+        if (sec.getBoundingClientRect().top > fold) sec.setAttribute("data-reveal", "");
+      });
+    };
+    const scan = () => {
+      tagSections();
+      document.querySelectorAll("[data-reveal]:not(.is-revealed)").forEach((el) => io.observe(el));
+    };
     scan();
     const mo = new MutationObserver(scan);
     mo.observe(document.body, { childList: true, subtree: true });
