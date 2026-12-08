@@ -17,6 +17,9 @@ function HeroRig({ progress, pointer, cover }: { progress: MutableRefObject<numb
   const open = useRef(0);
   const { size } = useThreeSize();
   const narrow = size.width < 1100;
+  // Tall screens (phones, portrait tablets): the closed book rests at the bottom edge,
+  // then rises to the top half and opens while the second message slides in below.
+  const portrait = size.width / size.height < 0.85;
 
   useFrame((state, dt) => {
     const p = progress.current;
@@ -24,18 +27,20 @@ function HeroRig({ progress, pointer, cover }: { progress: MutableRefObject<numb
     const g = group.current;
     if (!g) return;
     const center = smooth(0.05, 0.6, p);
-    const tx = THREE.MathUtils.lerp(narrow ? 1.25 : 1.75, -0.95, center);
-    const ty = THREE.MathUtils.lerp(-0.05, 0.05, center);
-    const s = THREE.MathUtils.lerp(narrow ? 0.85 : 1, 1.12, center);
+    const tx = portrait ? THREE.MathUtils.lerp(0.15, 0.5, center) : THREE.MathUtils.lerp(narrow ? 1.25 : 1.75, -0.95, center);
+    const ty = portrait ? THREE.MathUtils.lerp(-3.3, 0.95, center) : THREE.MathUtils.lerp(-0.05, 0.05, center);
+    const s = portrait ? THREE.MathUtils.lerp(0.5, 0.55, center) : THREE.MathUtils.lerp(narrow ? 0.85 : 1, 1.12, center);
     g.position.x = THREE.MathUtils.damp(g.position.x, tx, 5, dt);
     g.position.y = THREE.MathUtils.damp(g.position.y, ty + Math.sin(state.clock.elapsedTime * 0.8) * 0.04, 5, dt);
     g.scale.setScalar(THREE.MathUtils.damp(g.scale.x, s, 5, dt));
-    const ry = THREE.MathUtils.lerp(-0.62, 0.32, center) + pointer.current.x * 0.14;
+    const sway = portrait ? Math.sin(state.clock.elapsedTime * 0.5) * 0.08 : 0;
+    const ry = THREE.MathUtils.lerp(-0.62, 0.32, center) + pointer.current.x * (portrait ? 0.3 : 0.14) + sway;
     const rx = THREE.MathUtils.lerp(0.16, -0.12, center) - pointer.current.y * 0.08;
     g.rotation.y = THREE.MathUtils.damp(g.rotation.y, ry, 4, dt);
     g.rotation.x = THREE.MathUtils.damp(g.rotation.x, rx, 4, dt);
     g.rotation.z = THREE.MathUtils.damp(g.rotation.z, THREE.MathUtils.lerp(0.06, 0, center), 4, dt);
-    state.camera.position.z = THREE.MathUtils.damp(state.camera.position.z, THREE.MathUtils.lerp(7.4, 6.4, center), 4, dt);
+    const camZ = portrait ? THREE.MathUtils.lerp(10.5, 10, center) : THREE.MathUtils.lerp(7.4, 6.4, center);
+    state.camera.position.z = THREE.MathUtils.damp(state.camera.position.z, camZ, 4, dt);
   });
 
   return (
@@ -51,6 +56,12 @@ function useThreeSize() {
   return { size };
 }
 
+/** On tall screens, pull the decorative books and pages in so some stay in view. */
+function useSqueeze() {
+  const size = useThree((st) => st.size);
+  return size.width / size.height < 0.85 ? 0.42 : 1;
+}
+
 type Floater = { pos: [number, number, number]; rot: [number, number, number]; scale: number };
 const FLOATERS: Floater[] = [
   { pos: [-5.9, 2.7, -6.5], rot: [0.2, 0.7, -0.15], scale: 0.5 },
@@ -64,6 +75,7 @@ const FLOATERS: Floater[] = [
 function FloatingBooks({ covers, progress }: { covers: { url: string | null; accent: string | null }[]; progress: MutableRefObject<number> }) {
   const textures = useCoverTextures(covers.map((c) => c.url));
   const group = useRef<THREE.Group>(null);
+  const k = useSqueeze();
   useFrame((_, dt) => {
     if (!group.current) return;
     const p = progress.current;
@@ -76,7 +88,7 @@ function FloatingBooks({ covers, progress }: { covers: { url: string | null; acc
         const c = covers[i % Math.max(1, covers.length)];
         return (
           <Float key={i} speed={1 + (i % 3) * 0.3} rotationIntensity={0.6} floatIntensity={1.2}>
-            <group position={f.pos} rotation={f.rot} scale={f.scale}>
+            <group position={[f.pos[0] * k, f.pos[1], f.pos[2]]} rotation={f.rot} scale={f.scale}>
               <Book3D cover={textures[i % Math.max(1, covers.length)] ?? null} accent={c?.accent ?? undefined} />
             </group>
           </Float>
@@ -103,13 +115,14 @@ const PAGE_LAYOUT = Array.from({ length: 9 }, () => ({
 }));
 
 function FloatingPages() {
+  const k = useSqueeze();
   const tex = useMemo(() => [makePaperTexture(11), makePaperTexture(17)], []);
   const pages = useMemo(() => PAGE_LAYOUT.map((p, i) => ({ ...p, t: tex[i % 2] })), [tex]);
   return (
     <>
       {pages.map((p, i) => (
         <Float key={i} speed={0.8 + (i % 4) * 0.25} rotationIntensity={1.6} floatIntensity={1.6}>
-          <mesh position={p.pos} rotation={p.rot}>
+          <mesh position={[p.pos[0] * k, p.pos[1], p.pos[2]]} rotation={p.rot}>
             <planeGeometry args={[0.55, 0.8]} />
             <meshStandardMaterial map={p.t} side={THREE.DoubleSide} transparent opacity={0.75} roughness={0.9} />
           </mesh>
@@ -120,7 +133,8 @@ function FloatingPages() {
 }
 
 export default function HeroScene({ progress, covers }: { progress: MutableRefObject<number>; covers: { url: string | null; accent: string | null }[] }) {
-  const [dpr, setDpr] = useState(1.6);
+  // Small screens already have dense pixels; a lower ratio keeps phones at 60fps.
+  const [dpr, setDpr] = useState(() => (window.innerWidth < 900 ? 1.25 : 1.6));
   const [brandCover, setBrandCover] = useState<THREE.Texture | null>(null);
   const [visible, setVisible] = useState(true);
   const wrap = useRef<HTMLDivElement>(null);
@@ -136,12 +150,23 @@ export default function HeroScene({ progress, covers }: { progress: MutableRefOb
       pointer.current.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.current.y = (e.clientY / window.innerHeight) * 2 - 1;
     };
+    // Touch: dragging a finger turns the book a little.
+    const onTouch = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t) return;
+      pointer.current.x = (t.clientX / window.innerWidth) * 2 - 1;
+      pointer.current.y = (t.clientY / window.innerHeight) * 2 - 1;
+    };
     window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("touchmove", onTouch, { passive: true });
+    window.addEventListener("touchstart", onTouch, { passive: true });
     const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting));
     if (wrap.current) io.observe(wrap.current);
     return () => {
       tex?.dispose();
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("touchmove", onTouch);
+      window.removeEventListener("touchstart", onTouch);
       io.disconnect();
     };
   }, []);

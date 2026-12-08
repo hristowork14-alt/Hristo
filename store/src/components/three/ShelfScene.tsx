@@ -22,13 +22,16 @@ function Carousel({ books, index, onSelect, onOpen }: { books: ShelfBook[]; inde
   const items = useRef<(THREE.Group | null)[]>([]);
   const angle = useRef(0);
   const textures = useCoverTextures(books.map((b) => b.url));
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const [hovered, setHovered] = useState<number | null>(null);
+  // Narrow canvases (phones): step the camera back so the neighbouring books and the
+  // whole plinth stay in view.
+  const back = Math.min(2.2, Math.max(1, 1.5 / (size.width / size.height)));
 
   useEffect(() => {
-    camera.position.set(0, 0.75, R + 5.6);
+    camera.position.set(0, 0.75 * back, R - 0.6 + 6.2 * back);
     camera.lookAt(0, -0.05, R - 0.6);
-  }, [camera, R]);
+  }, [camera, R, back]);
 
   useFrame((state, dt) => {
     // Shortest-path rotation toward the selected book.
@@ -95,7 +98,7 @@ function Carousel({ books, index, onSelect, onOpen }: { books: ShelfBook[]; inde
 }
 
 export default function ShelfScene(props: { books: ShelfBook[]; index: number; onSelect: (i: number) => void; onOpen: (i: number) => void }) {
-  const [dpr, setDpr] = useState(1.5);
+  const [dpr, setDpr] = useState(() => (window.innerWidth < 900 ? 1.25 : 1.5));
   const [visible, setVisible] = useState(true);
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {

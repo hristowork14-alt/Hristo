@@ -41,6 +41,9 @@ export default function HowMadePage() {
       <section aria-labelledby="promise" className="container-luxe relative mt-24">
         <GoldShape variant="gyro" size={110} className="absolute -left-4 -top-20 hidden opacity-60 xl:block 2xl:-left-16" />
         <GoldShape variant="cube" size={84} className="absolute -bottom-16 -right-2 hidden opacity-60 xl:block 2xl:-right-12" />
+        {/* Smaller versions in the free space above the cards on phones and tablets. */}
+        <GoldShape variant="cube" size={58} className="absolute -top-[74px] right-6 opacity-70 xl:hidden" />
+        <GoldShape variant="gyro" size={46} className="absolute -top-[58px] left-8 opacity-55 xl:hidden" />
         <div className="grid gap-6 lg:grid-cols-2">
           <PointCard
             id="promise"

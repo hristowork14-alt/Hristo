@@ -11,12 +11,15 @@ import { useMotion } from "@/components/motion/MotionProvider";
  * eases in very lightly (lerp 0.45), so it keeps up with fast movements. Pointer
  * events only record coordinates; all DOM writes happen in a single rAF, and the
  * loop sleeps when the ring has caught up.
+ *
+ * On touch screens the ring appears around your finger when you touch, follows it
+ * while you drag, and fades out shortly after you lift it.
  */
 export function CustomCursor() {
-  const { tier, ready } = useMotion();
+  const { tier, ready, touch } = useMotion();
   const ring = useRef<HTMLDivElement>(null);
   const labelEl = useRef<HTMLSpanElement>(null);
-  const enabled = ready && tier === "full" && typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches;
+  const enabled = ready && tier === "full";
 
   useEffect(() => {
     if (!enabled || !ring.current) return;
@@ -39,7 +42,7 @@ export function CustomCursor() {
       raf = 0;
       pos.x += (target.x - pos.x) * LERP;
       pos.y += (target.y - pos.y) * LERP;
-      targetScale = (hover ? 1.7 : 1) * (down ? 0.82 : 1);
+      targetScale = (touch ? 1.6 : 1) * (hover ? 1.7 : 1) * (down ? 0.82 : 1);
       scale += (targetScale - scale) * 0.35;
       el.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0) translate(-50%, -50%) scale(${scale})`;
       const settled = Math.abs(target.x - pos.x) < 0.1 && Math.abs(target.y - pos.y) < 0.1 && Math.abs(targetScale - scale) < 0.002;
@@ -104,18 +107,56 @@ export function CustomCursor() {
       if (!e.relatedTarget) setVisible(false);
     };
 
-    window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("pointerdown", onDown, { passive: true });
-    window.addEventListener("pointerup", onUp, { passive: true });
-    document.addEventListener("pointerout", onOut, { passive: true });
+    /* Touch: the ring sits around the finger and fades after it lifts. */
+    let hideTimer = 0;
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t) return;
+      window.clearTimeout(hideTimer);
+      target.x = pos.x = t.clientX;
+      target.y = pos.y = t.clientY;
+      inspect(e.target as Element | null);
+      down = true;
+      kick();
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t) return;
+      target.x = t.clientX;
+      target.y = t.clientY;
+      kick();
+    };
+    const onTouchEnd = () => {
+      down = false;
+      hover = false;
+      kick();
+      hideTimer = window.setTimeout(() => setVisible(false), 260);
+    };
+
+    if (touch) {
+      window.addEventListener("touchstart", onTouchStart, { passive: true });
+      window.addEventListener("touchmove", onTouchMove, { passive: true });
+      window.addEventListener("touchend", onTouchEnd, { passive: true });
+      window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    } else {
+      window.addEventListener("pointermove", onMove, { passive: true });
+      window.addEventListener("pointerdown", onDown, { passive: true });
+      window.addEventListener("pointerup", onUp, { passive: true });
+      document.addEventListener("pointerout", onOut, { passive: true });
+    }
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      window.clearTimeout(hideTimer);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointerup", onUp);
       document.removeEventListener("pointerout", onOut);
     };
-  }, [enabled]);
+  }, [enabled, touch]);
 
   if (!enabled) return null;
   return (

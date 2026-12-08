@@ -61,6 +61,7 @@ export function HowItWorks({ steps = defaultSteps }: { steps?: StoryStep[] }) {
   const section = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
+  const barX = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!pinned || !section.current) return;
@@ -73,6 +74,7 @@ export function HowItWorks({ steps = defaultSteps }: { steps?: StoryStep[] }) {
         const i = Math.min(steps.length - 1, Math.floor(self.progress * steps.length * 0.999));
         setActive(i);
         if (bar.current) bar.current.style.transform = `scaleY(${self.progress})`;
+        if (barX.current) barX.current.style.transform = `scaleX(${self.progress})`;
       },
     });
     return () => st.kill();
@@ -110,11 +112,12 @@ export function HowItWorks({ steps = defaultSteps }: { steps?: StoryStep[] }) {
 
   return (
     <div ref={section} className="relative" style={{ height: `${steps.length * 75}vh` }} data-pin>
-      <div className="sticky top-0 flex h-screen items-center">
-        <GoldShape variant="cube" size={96} className="absolute left-[34%] top-[13%] opacity-70" />
-        <GoldShape variant="gyro" size={78} className="absolute bottom-[11%] left-[6%] opacity-60" />
-        <div className="relative grid w-full items-center gap-14 lg:grid-cols-[0.9fr_1.1fr]">
-          <ol className="relative space-y-3 pl-8">
+      <div className="sticky top-0 flex h-[100svh] flex-col justify-center pt-16 lg:flex-row lg:items-center lg:pt-0">
+        <GoldShape variant="cube" size={96} className="absolute left-[34%] top-[13%] hidden opacity-70 lg:block" />
+        <GoldShape variant="gyro" size={78} className="absolute bottom-[11%] left-[6%] hidden opacity-60 lg:block" />
+        <div className="relative grid w-full items-center gap-5 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
+          {/* Desktop: the step titles on the left. */}
+          <ol className="relative hidden space-y-3 pl-8 lg:block">
             <div className="absolute bottom-2 left-0 top-2 w-px bg-line" aria-hidden />
             <div ref={bar} className="absolute left-0 top-2 h-[calc(100%-1rem)] w-px origin-top bg-gold" style={{ transform: "scaleY(0)" }} aria-hidden />
             {steps.map((s, i) => (
@@ -133,7 +136,35 @@ export function HowItWorks({ steps = defaultSteps }: { steps?: StoryStep[] }) {
               </li>
             ))}
           </ol>
-          <div className="relative h-[460px] [perspective:1400px]">
+          {/* Phones and tablets: numbered step buttons with a progress bar. */}
+          <div className="lg:hidden">
+            <ol className="flex items-center justify-between gap-2">
+              {steps.map((s, i) => (
+                <li key={s.title}>
+                  <button
+                    type="button"
+                    onClick={() => goTo(i)}
+                    aria-label={s.title}
+                    aria-current={i === active ? "step" : undefined}
+                    data-click-fx
+                    className={cn(
+                      "grid h-10 w-10 place-items-center rounded-full border font-display text-xs font-bold transition-[transform,background-color,color,border-color] duration-500",
+                      i === active ? "scale-110 border-gold bg-gold text-[var(--bg)]" : i < active ? "border-gold/60 text-gold" : "border-line-strong text-faint",
+                    )}
+                  >
+                    {String(i + 1).padStart(2, "0")}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <div className="relative mt-3 h-px w-full bg-line" aria-hidden>
+              <div ref={barX} className="absolute inset-0 origin-left bg-gold" style={{ transform: "scaleX(0)" }} />
+            </div>
+            <p className="mt-3 text-xs font-bold uppercase tracking-[0.2em] text-gold" aria-live="polite">
+              {steps[active]?.kicker}
+            </p>
+          </div>
+          <div className="relative h-[min(60svh,500px)] [perspective:1400px] lg:h-[460px]">
             {steps.map((s, i) => {
               const on = i === active;
               return (
@@ -145,21 +176,23 @@ export function HowItWorks({ steps = defaultSteps }: { steps?: StoryStep[] }) {
                   )}
                   style={{
                     opacity: on ? 1 : i < active ? 0 : 0.5,
-                    transform: on ? "translateZ(0) rotateX(0deg)" : i < active ? "translateY(-60px) rotateX(18deg) scale(0.94)" : `translateY(${(i - active) * 26}px) translateZ(${-(i - active) * 60}px)`,
+                    transform: on ? "translateZ(0) rotateX(0deg)" : i < active ? "translateY(-60px) rotateX(18deg) scale(0.94)" : `translateY(${(i - active) * 18}px) translateZ(${-(i - active) * 60}px)`,
                     zIndex: steps.length - Math.abs(i - active),
                   }}
                   aria-hidden={!on}
                 >
                   {/* Only the active card shows its content, so nothing ghosts through the stack. */}
                   <div className={cn("absolute inset-0 transition-opacity duration-500", on ? "opacity-100 delay-150" : "opacity-0")}>
-                    {s.visual ? <StepVisual name={s.visual} className="absolute right-[5%] top-[6%] h-[50%] w-[56%]" /> : null}
-                    <span className="absolute left-10 top-9 font-display text-sm font-bold tracking-[0.25em] text-gold/80">
+                    {s.visual ? (
+                      <StepVisual name={s.visual} className="absolute left-[8%] top-[9%] h-[42%] w-[84%] lg:left-auto lg:right-[5%] lg:top-[6%] lg:h-[50%] lg:w-[56%]" />
+                    ) : null}
+                    <span className="absolute left-6 top-5 font-display text-sm font-bold tracking-[0.25em] text-gold/80 lg:left-10 lg:top-9">
                       {String(i + 1).padStart(2, "0")} <span className="text-faint">/ {String(steps.length).padStart(2, "0")}</span>
                     </span>
-                    <div className="absolute inset-x-0 bottom-0 p-10 pt-20" style={{ background: "linear-gradient(to top, var(--surface-strong) 58%, transparent)" }}>
-                      <Icon name={s.icon} className="h-8 w-8 text-gold" />
-                      <p className="mt-5 font-display text-3xl font-bold tracking-tight text-ink md:text-4xl">{s.title}</p>
-                      <p className="mt-3 max-w-lg text-lg leading-relaxed text-muted">{s.body}</p>
+                    <div className="absolute inset-x-0 bottom-0 p-6 pt-14 lg:p-10 lg:pt-20" style={{ background: "linear-gradient(to top, var(--surface-strong) 58%, transparent)" }}>
+                      <Icon name={s.icon} className="h-7 w-7 text-gold lg:h-8 lg:w-8" />
+                      <p className="mt-3 font-display text-2xl font-bold tracking-tight text-ink lg:mt-5 lg:text-4xl">{s.title}</p>
+                      <p className="mt-2 max-w-lg leading-relaxed text-muted lg:mt-3 lg:text-lg">{s.body}</p>
                     </div>
                   </div>
                 </div>

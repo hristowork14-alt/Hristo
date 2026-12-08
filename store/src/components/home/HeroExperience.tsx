@@ -25,8 +25,9 @@ export function HeroExperience({
   intro: React.ReactNode;
   outro: React.ReactNode;
 }) {
-  const { tier, ready, webgl } = useMotion();
+  const { tier, ready, webgl, compact } = useMotion();
   const section = useRef<HTMLElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
   const introRef = useRef<HTMLDivElement>(null);
   const outroRef = useRef<HTMLDivElement>(null);
   const progress = useRef(0);
@@ -44,9 +45,13 @@ export function HeroExperience({
       });
       gsap.fromTo(
         introRef.current,
-        { opacity: 1, y: 0, filter: "blur(0px)" },
-        { opacity: 0, y: -90, filter: "blur(6px)", ease: "none", scrollTrigger: { trigger: section.current, start: "top top", end: "30% top", scrub: true } },
+        { opacity: 1, y: 0 },
+        { opacity: 0, y: -90, ease: "none", scrollTrigger: { trigger: section.current, start: "top top", end: "30% top", scrub: true } },
       );
+      if (compact && scrim.current) {
+        // Phones: the scrim behind the intro fades with it, revealing the open book.
+        gsap.fromTo(scrim.current, { opacity: 1 }, { opacity: 0, ease: "none", scrollTrigger: { trigger: section.current, start: "top top", end: "35% top", scrub: true } });
+      }
       gsap.fromTo(
         outroRef.current,
         { opacity: 0, y: 60 },
@@ -54,7 +59,7 @@ export function HeroExperience({
       );
     }, section);
     return () => ctx.revert();
-  }, [full]);
+  }, [full, compact]);
 
   return (
     <section ref={section} className="hero-pin relative" aria-label="Introduction">
@@ -62,9 +67,14 @@ export function HeroExperience({
         {full ? <HeroScene progress={progress} covers={covers} /> : null}
         {full ? (
           <div
+            ref={scrim}
             aria-hidden
             className="pointer-events-none absolute inset-0 z-[1]"
-            style={{ background: "linear-gradient(90deg, var(--bg) 0%, color-mix(in oklab, var(--bg) 70%, transparent) 30%, transparent 58%)" }}
+            style={{
+              background: compact
+                ? "linear-gradient(180deg, color-mix(in oklab, var(--bg) 72%, transparent) 0%, color-mix(in oklab, var(--bg) 72%, transparent) 78%, transparent 96%)"
+                : "linear-gradient(90deg, var(--bg) 0%, color-mix(in oklab, var(--bg) 70%, transparent) 30%, transparent 58%)",
+            }}
           />
         ) : null}
         <div className="container-luxe relative z-10 flex min-h-[100svh] flex-col justify-center pb-16 pt-32 lg:pt-28">
@@ -75,7 +85,7 @@ export function HeroExperience({
             </div>
           </div>
           {full ? (
-            <div ref={outroRef} className="pointer-events-none absolute inset-0 flex items-center opacity-0">
+            <div ref={outroRef} className="pointer-events-none absolute inset-0 flex items-end pb-8 opacity-0 lg:items-center lg:pb-0">
               <div className="container-luxe">
                 <div className="pointer-events-auto ml-auto max-w-md lg:mr-[2%]">{outro}</div>
               </div>

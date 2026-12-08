@@ -72,7 +72,7 @@ export function BookShelf({ items }: { items: ShelfItem[] }) {
       }}
     >
       <div
-        className="relative h-[460px] touch-pan-y select-none"
+        className="relative h-[340px] touch-pan-y select-none sm:h-[400px] md:h-[460px]"
         data-cursor="Drag"
         onPointerDown={(e) => setDrag(e.clientX)}
         onPointerUp={(e) => {

@@ -6,18 +6,18 @@ import { cn } from "@/lib/utils";
 
 /**
  * Decorative gold 3D object built with CSS 3D (no extra WebGL context).
- * It slowly rotates on its own and leans toward the cursor on desktop.
+ * It slowly rotates on its own and leans toward the cursor on desktop. On
+ * touch screens it turns as you scroll past it and leans toward your finger.
  * Purely decorative: aria-hidden and pointer-events: none, so it never
  * blocks content. It only animates while on screen.
  */
 export function GoldShape({ variant = "cube", size = 140, className }: { variant?: "cube" | "gyro"; size?: number; className?: string }) {
-  const { tier, ready } = useMotion();
+  const { tier, ready, touch } = useMotion();
   const root = useRef<HTMLDivElement>(null);
   const lean = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!ready || tier !== "full" || !root.current || !lean.current) return;
-    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     const el = root.current;
     const inner = lean.current;
     const target = { x: 0, y: 0 };
@@ -32,24 +32,46 @@ export function GoldShape({ variant = "cube", size = 140, className }: { variant
       inner.style.transform = `rotateX(${cur.y.toFixed(2)}deg) rotateY(${cur.x.toFixed(2)}deg)`;
       if (Math.abs(target.x - cur.x) > 0.05 || Math.abs(target.y - cur.y) > 0.05) raf = requestAnimationFrame(frame);
     };
-    const onMove = (e: PointerEvent) => {
-      if (!visible) return;
+    const leanToward = (x: number, y: number) => {
       const r = el.getBoundingClientRect();
-      const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
-      const dy = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
+      const dx = (x - (r.left + r.width / 2)) / window.innerWidth;
+      const dy = (y - (r.top + r.height / 2)) / window.innerHeight;
       target.x = Math.max(-1, Math.min(1, dx * 2)) * 32;
       target.y = Math.max(-1, Math.min(1, -dy * 2)) * 24;
       if (!raf) raf = requestAnimationFrame(frame);
     };
+    const onMove = (e: PointerEvent) => {
+      if (visible) leanToward(e.clientX, e.clientY);
+    };
+    // Touch: turn with the scroll position, and lean toward the finger.
+    const onScroll = () => {
+      if (!visible) return;
+      const r = el.getBoundingClientRect();
+      const p = (r.top + r.height / 2) / window.innerHeight - 0.5; // -0.5 … 0.5 across the screen
+      target.x = p * -90;
+      target.y = p * 50;
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    const onTouch = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (visible && t) leanToward(t.clientX, t.clientY);
+    };
     const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
     io.observe(el);
-    window.addEventListener("pointermove", onMove, { passive: true });
+    if (touch) {
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("touchstart", onTouch, { passive: true });
+    } else {
+      window.addEventListener("pointermove", onMove, { passive: true });
+    }
     return () => {
       io.disconnect();
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("touchstart", onTouch);
     };
-  }, [ready, tier]);
+  }, [ready, tier, touch]);
 
   const half = size / 2;
   return (

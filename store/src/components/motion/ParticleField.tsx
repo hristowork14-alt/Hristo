@@ -37,12 +37,13 @@ function sprite(rgb: string, size = 64) {
  * Star field behind the whole site, on a single canvas.
  * Stars drift slowly and twinkle. On devices with a mouse, stars within ~80px
  * of the cursor light up gold (brighter, slightly larger, with a halo) and
- * fade back over about a second. Phones get fewer stars and no hover effect;
- * reduced-motion users get no canvas at all.
+ * fade back over about a second. On touch screens the same glow follows your
+ * finger while you touch or swipe. Small screens get fewer stars; reduced-motion
+ * users get no canvas at all.
  */
 export function ParticleField() {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { tier, ready } = useMotion();
+  const { tier, ready, compact } = useMotion();
 
   useEffect(() => {
     const canvas = ref.current;
@@ -52,6 +53,7 @@ export function ParticleField() {
 
     const full = tier === "full";
     const hoverEnabled = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const touchEnabled = full && !hoverEnabled;
     const dpr = Math.min(window.devicePixelRatio || 1, full ? 1.5 : 1);
     let w = 0;
     let h = 0;
@@ -75,7 +77,10 @@ export function ParticleField() {
     /** Jittered grid: natural-looking but evenly spread (no clumps or gaps). */
     const seed = () => {
       const area = w * h;
-      const count = full ? Math.round(Math.min(440, Math.max(220, area / 3800))) : Math.round(Math.min(130, Math.max(60, area / 5200)));
+      const count = full
+        ? compact
+          ? Math.round(Math.min(240, Math.max(120, area / 2600)))
+          : Math.round(Math.min(440, Math.max(220, area / 3800))) : Math.round(Math.min(130, Math.max(60, area / 5200)));
       const cell = Math.sqrt(area / count);
       const cols = Math.ceil(w / cell);
       const rows = Math.ceil(h / cell);
@@ -172,6 +177,14 @@ export function ParticleField() {
       mouse.active = true;
     };
     const onLeave = () => (mouse.active = false);
+    // Touch: stars light up under the finger while it touches or swipes.
+    const onTouch = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t) return;
+      mouse.x = t.clientX;
+      mouse.y = t.clientY;
+      mouse.active = true;
+    };
     const onVis = () => {
       running = !document.hidden;
       cancelAnimationFrame(raf);
@@ -191,6 +204,12 @@ export function ParticleField() {
       window.addEventListener("pointermove", onMove, { passive: true });
       document.documentElement.addEventListener("pointerleave", onLeave);
     }
+    if (touchEnabled) {
+      window.addEventListener("touchstart", onTouch, { passive: true });
+      window.addEventListener("touchmove", onTouch, { passive: true });
+      window.addEventListener("touchend", onLeave, { passive: true });
+      window.addEventListener("touchcancel", onLeave, { passive: true });
+    }
     document.addEventListener("visibilitychange", onVis);
     return () => {
       running = false;
@@ -199,9 +218,13 @@ export function ParticleField() {
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("touchstart", onTouch);
+      window.removeEventListener("touchmove", onTouch);
+      window.removeEventListener("touchend", onLeave);
+      window.removeEventListener("touchcancel", onLeave);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [tier, ready]);
+  }, [tier, ready, compact]);
 
   return <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 h-full w-full" />;
 }

@@ -37,7 +37,7 @@ export const viewport: Viewport = {
 };
 
 // Runs before first paint: applies the saved theme (dark by default) and a provisional motion tier.
-const bootScript = `(function(){try{var d=document.documentElement;var t=localStorage.getItem('theme');d.dataset.theme=(t==='light'||t==='dark')?t:'dark';var r=matchMedia('(prefers-reduced-motion: reduce)').matches||localStorage.getItem('motion-pref')==='reduced'||/[?&]motion=static/.test(location.search);d.dataset.motion=r?'static':((matchMedia('(pointer: coarse)').matches||innerWidth<900)?'lite':'full');}catch(e){}})();`;
+const bootScript = `(function(){try{var d=document.documentElement;var t=localStorage.getItem('theme');d.dataset.theme=(t==='light'||t==='dark')?t:'dark';var r=matchMedia('(prefers-reduced-motion: reduce)').matches||localStorage.getItem('motion-pref')==='reduced'||/[?&]motion=static/.test(location.search);d.dataset.motion=r?'static':'full';}catch(e){}})();`;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [user, profile, currency] = await Promise.all([getUser(), getProfile(), getCurrency()]);

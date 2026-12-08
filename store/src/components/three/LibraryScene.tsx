@@ -1,7 +1,7 @@
 "use client";
 
 import { Float, PerformanceMonitor, Sparkles } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Book3D } from "@/components/three/Book3D";
@@ -13,6 +13,10 @@ function Orbit({ covers }: { covers: { url: string | null; accent: string | null
   const group = useRef<THREE.Group>(null);
   const books = useRef<(THREE.Group | null)[]>([]);
   const pointer = useRef({ x: 0, y: 0 });
+  const swipe = useRef(0);
+  // Narrow canvases (phones): shrink the ring so it fits the screen width.
+  const aspect = useThree((st) => st.size.width / st.size.height);
+  const fit = Math.min(1, Math.max(0.6, aspect * 0.95));
   const slots = useMemo(() => {
     const count = Math.max(10, covers.length * 2);
     return Array.from({ length: count }, (_, i) => {
@@ -29,13 +33,33 @@ function Orbit({ covers }: { covers: { url: string | null; accent: string | null
       pointer.current.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.current.y = (e.clientY / window.innerHeight) * 2 - 1;
     };
+    // Touch: the ring tilts toward the finger, and a sideways swipe spins it.
+    let lastX: number | null = null;
+    const onTouch = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t) return;
+      pointer.current.x = (t.clientX / window.innerWidth) * 2 - 1;
+      pointer.current.y = (t.clientY / window.innerHeight) * 2 - 1;
+      if (e.type === "touchmove" && lastX !== null) swipe.current += (t.clientX - lastX) * 0.004;
+      lastX = t.clientX;
+    };
+    const onTouchEnd = () => (lastX = null);
     window.addEventListener("pointermove", onMove, { passive: true });
-    return () => window.removeEventListener("pointermove", onMove);
+    window.addEventListener("touchstart", onTouch, { passive: true });
+    window.addEventListener("touchmove", onTouch, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("touchstart", onTouch);
+      window.removeEventListener("touchmove", onTouch);
+      window.removeEventListener("touchend", onTouchEnd);
+    };
   }, []);
 
   useFrame((_, dt) => {
     if (!group.current) return;
-    group.current.rotation.y += dt * 0.09;
+    group.current.rotation.y += dt * 0.09 + swipe.current;
+    swipe.current *= Math.pow(0.04, dt); // swipe momentum fades out in about a second
     group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, 0.32 + pointer.current.y * 0.12, 3, dt);
     group.current.rotation.z = THREE.MathUtils.damp(group.current.rotation.z, -0.12 + pointer.current.x * 0.1, 3, dt);
     // Keep every cover turned towards the viewer as the ring spins, so no plain backs show.
@@ -46,7 +70,7 @@ function Orbit({ covers }: { covers: { url: string | null; accent: string | null
   });
 
   return (
-    <group ref={group}>
+    <group ref={group} scale={fit}>
       {slots.map((s, i) => (
         <Float key={i} speed={1 + (i % 5) * 0.2} rotationIntensity={0.5} floatIntensity={0.8}>
           <group
@@ -68,7 +92,7 @@ function Orbit({ covers }: { covers: { url: string | null; accent: string | null
 }
 
 export default function LibraryScene({ covers }: { covers: { url: string | null; accent: string | null }[] }) {
-  const [dpr, setDpr] = useState(1.5);
+  const [dpr, setDpr] = useState(() => (window.innerWidth < 900 ? 1.25 : 1.5));
   const [visible, setVisible] = useState(true);
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {

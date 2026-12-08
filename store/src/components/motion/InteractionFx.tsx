@@ -11,8 +11,9 @@ const CLICK_TARGETS = "button, .btn, [data-tilt], .card, [data-click-fx], h1, h2
  * listeners for the whole page):
  *
  * - Tilt: any element marked `data-tilt` leans up to 6° toward the cursor,
- *   with a soft gold light reflection that follows the pointer (desktop,
- *   full motion only). One DOM write per animation frame.
+ *   with a soft gold light reflection that follows the pointer. On touch
+ *   screens the card you press tilts toward your finger and settles back when
+ *   you let go. One DOM write per animation frame.
  * - Click feedback: buttons, cards, step titles and headings give a quick
  *   scale pulse (Web Animations, composited on top of any existing transform)
  *   and a gold ripple at the click point. Under 400 ms, transform/opacity only.
@@ -20,12 +21,12 @@ const CLICK_TARGETS = "button, .btn, [data-tilt], .card, [data-click-fx], h1, h2
  * Both are off for reduced-motion users.
  */
 export function InteractionFx() {
-  const { tier, ready } = useMotion();
+  const { tier, ready, touch } = useMotion();
 
   useEffect(() => {
     if (!ready || tier === "static") return;
-    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    const tiltOn = tier === "full" && finePointer;
+    const tiltOn = tier === "full" && !touch;
+    const touchTiltOn = tier === "full" && touch;
 
     /* ── Tilt ─────────────────────────────────────────────────────────── */
     let current: HTMLElement | null = null;
@@ -73,6 +74,25 @@ export function InteractionFx() {
     const onLeaveWindow = () => {
       if (current) release(current);
       current = null;
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      const el = (e.target as Element | null)?.closest?.("[data-tilt]") as HTMLElement | null;
+      if (!t || !el) return;
+      if (current && current !== el) release(current);
+      current = el;
+      pointer.x = t.clientX;
+      pointer.y = t.clientY;
+      el.style.transition = "transform 0.25s ease-out";
+      el.classList.add("is-tilting");
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t || !current) return;
+      pointer.x = t.clientX;
+      pointer.y = t.clientY;
+      if (!raf) raf = requestAnimationFrame(frame);
     };
 
     /* ── Click feedback ───────────────────────────────────────────────── */
@@ -129,16 +149,26 @@ export function InteractionFx() {
       window.addEventListener("pointermove", onMove, { passive: true });
       document.documentElement.addEventListener("pointerleave", onLeaveWindow);
     }
+    if (touchTiltOn) {
+      window.addEventListener("touchstart", onTouchStart, { passive: true });
+      window.addEventListener("touchmove", onTouchMove, { passive: true });
+      window.addEventListener("touchend", onLeaveWindow, { passive: true });
+      window.addEventListener("touchcancel", onLeaveWindow, { passive: true });
+    }
     window.addEventListener("pointerdown", onDown, { passive: true });
     return () => {
       if (raf) cancelAnimationFrame(raf);
       if (current) release(current);
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeaveWindow);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onLeaveWindow);
+      window.removeEventListener("touchcancel", onLeaveWindow);
       window.removeEventListener("pointerdown", onDown);
       layer.remove();
     };
-  }, [ready, tier]);
+  }, [ready, tier, touch]);
 
   return null;
 }
