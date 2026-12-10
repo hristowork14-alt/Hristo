@@ -1,3 +1,4 @@
+import { StoreContactEmail, StoreName } from "@/components/StoreInfo";
 import { brand } from "@/config/brand";
 
 /**
@@ -7,10 +8,9 @@ import { brand } from "@/config/brand";
  */
 
 const L = brand.legal;
-const C = brand.contact;
 const Seller = () => (
   <>
-    {L.companyName}, {L.companyAddress}, {L.country}. Company registration number: {L.registrationNumber}. VAT number: {L.vatNumber}. Email: {C.email}
+    {L.companyName}, {L.companyAddress}, {L.country}. Company registration number: {L.registrationNumber}. VAT number: {L.vatNumber}. Email: <StoreContactEmail />
   </>
 );
 
@@ -28,7 +28,7 @@ export const legalDocs: Record<string, LegalDoc> = {
       <>
         <h2>1. Who we are</h2>
         <p>
-          This website ({brand.name}) is operated by <Seller />. “We”, “us” and “our” mean {L.companyName}. By creating an account, buying or using the site you agree to these Terms.
+          This website (<StoreName />) is operated by <Seller />. “We”, “us” and “our” mean {L.companyName}. By creating an account, buying or using the site you agree to these Terms.
         </p>
 
         <h2>2. Our books are written with AI</h2>
@@ -100,7 +100,7 @@ export const legalDocs: Record<string, LegalDoc> = {
         <h2>12. Law and disputes</h2>
         <p>
           These Terms are governed by {L.governingLaw}. If you are a consumer, you also keep the protection of the mandatory laws of the country where you live, and you may bring
-          claims in your local courts. Please contact us first at {C.email} — most issues are resolved quickly.
+          claims in your local courts. Please contact us first at <StoreContactEmail /> — most issues are resolved quickly.
         </p>
       </>
     ),
@@ -113,7 +113,7 @@ export const legalDocs: Record<string, LegalDoc> = {
       <>
         <h2>1. Controller</h2>
         <p>
-          The controller of your personal data is <Seller />. For privacy questions or requests, email {C.email}.
+          The controller of your personal data is <Seller />. For privacy questions or requests, email <StoreContactEmail />.
         </p>
 
         <h2>2. What we collect</h2>
@@ -177,7 +177,7 @@ export const legalDocs: Record<string, LegalDoc> = {
         <p>
           If you live in a US state with a consumer privacy law (for example California, Colorado, Connecticut, Virginia or others), you have the right to know what personal
           information we collect, to access, correct and delete it, and not to be discriminated against for using these rights. We do not sell or “share” personal information as
-          those laws define it. To use any right, email {C.email}; we will verify your request and reply within the time the law requires.
+          those laws define it. To use any right, email <StoreContactEmail />; we will verify your request and reply within the time the law requires.
         </p>
 
         <h2>8. Security</h2>
@@ -266,7 +266,7 @@ export const legalDocs: Record<string, LegalDoc> = {
           refunds for unused time unless the law requires it, or the service didn’t work as promised.
         </p>
         <h2>How to ask</h2>
-        <p>Email {C.email} with your order number and a short description. We reply within two business days.</p>
+        <p>Email <StoreContactEmail /> with your order number and a short description. We reply within two business days.</p>
       </>
     ),
   },
@@ -294,7 +294,7 @@ export const legalDocs: Record<string, LegalDoc> = {
         </p>
         <h2>Contact</h2>
         <p>
-          Email: {C.email}
+          Email: <StoreContactEmail />
           <br />
           Managing director(s): [NAME OF MANAGER(S)]
         </p>
@@ -338,7 +338,7 @@ export const legalDocs: Record<string, LegalDoc> = {
           <li>Your physical or electronic signature.</li>
         </ol>
         <p>
-          Designated agent: [DMCA AGENT NAME], {L.companyName}, {L.companyAddress}. Email: {C.email}. (Before launch, register a designated agent with the US Copyright Office.)
+          Designated agent: [DMCA AGENT NAME], {L.companyName}, {L.companyAddress}. Email: <StoreContactEmail />. (Before launch, register a designated agent with the US Copyright Office.)
         </p>
         <h2>Counter-notice</h2>
         <p>

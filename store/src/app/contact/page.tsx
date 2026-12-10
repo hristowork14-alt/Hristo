@@ -4,10 +4,15 @@ import { ContactForm } from "@/components/ContactForm";
 import { TLink } from "@/components/motion/PageTurn";
 import { PageHero } from "@/components/ui/PageHero";
 import { brand } from "@/config/brand";
+import { getStoreSettings } from "@/lib/data/settings";
 
-export const metadata: Metadata = { title: "Contact", description: `Get in touch with ${brand.name}.` };
+export async function generateMetadata(): Promise<Metadata> {
+  const store = await getStoreSettings();
+  return { title: "Contact", description: `Get in touch with ${store.name}.` };
+}
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const store = await getStoreSettings();
   return (
     <div className="pb-28 pt-32 md:pt-40">
       <PageHero eyebrow="Contact" title="Talk to" accent="a person." intro={<p>Questions about an order, a download, a book or your membership — we’re happy to help.</p>} />
@@ -18,7 +23,7 @@ export default function ContactPage() {
             <p className="flex items-center gap-2 font-semibold text-ink">
               <Mail className="h-4 w-4 text-gold" aria-hidden /> Email
             </p>
-            <p className="mt-2 text-muted">{brand.contact.email}</p>
+            <p className="mt-2 text-muted">{store.contactEmail}</p>
           </div>
           <div className="glass relative rounded-[24px] p-6" data-tilt>
             <p className="flex items-center gap-2 font-semibold text-ink">

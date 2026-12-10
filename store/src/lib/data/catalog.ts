@@ -7,7 +7,7 @@ import { priceFor, type Currency } from "@/lib/utils";
 export const CATALOG_TAG = "catalog";
 
 const BOOK_COLUMNS =
-  "id, slug, title, subtitle, description, genre_slug, tags, cover_path, pdf_path, sample_path, page_count, sample_pages, price_usd_cents, price_eur_cents, is_published, published_at, new_badge, is_bestseller, is_featured, is_demo, accent_color, created_at, updated_at, is_new, avg_rating, review_count";
+  "id, slug, title, subtitle, author, description, genre_slug, tags, cover_path, pdf_path, sample_path, page_count, sample_pages, price_usd_cents, price_eur_cents, is_published, published_at, new_badge, is_bestseller, is_featured, is_demo, accent_color, created_at, updated_at, is_new, avg_rating, review_count";
 
 /** Every published book (small catalogs are filtered in memory). Cached for 5 minutes or until an admin edit. */
 export const getAllBooks = unstable_cache(
@@ -21,7 +21,7 @@ export const getAllBooks = unstable_cache(
     if (error) throw new Error(`Could not load books: ${error.message}`);
     return (data ?? []).map((b) => ({ ...b, avg_rating: b.avg_rating === null ? null : Number(b.avg_rating) })) as Book[];
   },
-  ["catalog-books-v1"],
+  ["catalog-books-v2"],
   { tags: [CATALOG_TAG], revalidate: 300 },
 );
 

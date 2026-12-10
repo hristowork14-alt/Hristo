@@ -7,6 +7,8 @@ export interface Book {
   slug: string;
   title: string;
   subtitle: string | null;
+  /** Shown as the author: the imprint by default, never an invented human name. */
+  author: string;
   description: string;
   genre_slug: string;
   tags: string[];

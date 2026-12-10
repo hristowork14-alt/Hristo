@@ -1,4 +1,5 @@
 import { deleteDiscountAction, toggleDiscountAction } from "@/app/admin/actions";
+import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { DiscountForm } from "@/components/admin/DiscountForm";
 import { AdminHeader, Card, Pill, Table, Td } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/auth";
@@ -44,9 +45,13 @@ export default async function AdminDiscounts() {
                   <button className="text-xs font-semibold text-gold hover:underline">{d.is_active ? "Turn off" : "Turn on"}</button>
                 </form>
                 <form action={deleteDiscountAction.bind(null, d.id)} className="ml-3 inline">
-                  <button className="text-xs font-semibold text-danger hover:underline" title={d.redemption_count ? "Used codes are switched off instead of deleted" : "Delete"}>
+                  <ConfirmButton
+                    message={d.redemption_count ? `Code ${d.code} has been used, so it will be switched off instead of deleted. Continue?` : `Delete the code ${d.code}? This can't be undone.`}
+                    className="text-xs font-semibold text-danger hover:underline"
+                    title={d.redemption_count ? "Used codes are switched off instead of deleted" : "Delete"}
+                  >
                     Delete
-                  </button>
+                  </ConfirmButton>
                 </form>
               </Td>
             </tr>

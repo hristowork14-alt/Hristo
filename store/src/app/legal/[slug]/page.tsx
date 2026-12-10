@@ -4,6 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import { TLink } from "@/components/motion/PageTurn";
 import { brand } from "@/config/brand";
 import { footerNav } from "@/config/navigation";
+import { StoreName } from "@/components/StoreInfo";
 import { legalDocs } from "@/content/legal";
 
 export function generateStaticParams() {
@@ -49,7 +50,7 @@ export default async function LegalPage({ params }: PageProps<"/legal/[slug]">) 
           <h1 className="display mt-8 text-[clamp(2.2rem,5vw,4rem)] text-ink">{doc.title}</h1>
           <p className="mt-4 text-lg text-muted">{doc.summary}</p>
           <p className="mt-2 text-sm text-faint">
-            Last updated: {brand.legal.lastUpdated} · Applies to {brand.name}
+            Last updated: {brand.legal.lastUpdated} · Applies to <StoreName />
           </p>
           <div className="prose-luxe legal mt-10">{doc.body}</div>
         </article>

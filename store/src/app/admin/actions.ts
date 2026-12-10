@@ -3,12 +3,17 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { brand } from "@/config/brand";
 import { assertAdmin } from "@/lib/auth";
 import { generateSample } from "@/lib/books/samples";
+import { getSettings, getStoreSettings, hasContactEmail } from "@/lib/data/settings";
+import { sendEmail } from "@/lib/email";
+import { booksReadyEmail } from "@/lib/email/templates";
+import { env } from "@/lib/env";
 import { CATALOG_TAG } from "@/lib/data/catalog";
 import { countPdfPages } from "@/lib/pdf/sample";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { slugify } from "@/lib/utils";
+import { EMAIL_RE, slugify } from "@/lib/utils";
 
 export type FormState = { ok?: boolean; error?: string; message?: string };
 
@@ -47,6 +52,7 @@ const BookSchema = z.object({
   title: z.string().trim().min(1, "Title is required.").max(160),
   slug: z.string().trim().max(80).optional(),
   subtitle: z.string().trim().max(240).optional(),
+  author: z.string().trim().max(80, "Author can be at most 80 characters.").optional(),
   description: z.string().trim().max(20000).default(""),
   genre_slug: z.string().min(1, "Choose a genre."),
   tags: z.string().max(500).default(""),
@@ -61,7 +67,7 @@ const BookSchema = z.object({
 
 export async function saveBookAction(_prev: FormState, form: FormData): Promise<FormState> {
   await assertAdmin();
-  const raw = Object.fromEntries(["id", "title", "slug", "subtitle", "description", "genre_slug", "tags", "price_usd", "price_eur", "sample_pages", "new_badge", "accent_color", "cover_path", "pdf_path"].map((k) => [k, form.get(k) ?? undefined]));
+  const raw = Object.fromEntries(["id", "title", "slug", "subtitle", "author", "description", "genre_slug", "tags", "price_usd", "price_eur", "sample_pages", "new_badge", "accent_color", "cover_path", "pdf_path"].map((k) => [k, form.get(k) ?? undefined]));
   if (!raw.id) delete raw.id;
   const parsed = BookSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -78,6 +84,7 @@ export async function saveBookAction(_prev: FormState, form: FormData): Promise<
     title: v.title,
     slug,
     subtitle: v.subtitle || null,
+    author: v.author && v.author.length >= 2 ? v.author : brand.imprint,
     description: v.description,
     genre_slug: v.genre_slug,
     tags: v.tags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 12),
@@ -311,6 +318,9 @@ export async function saveSettingsAction(_prev: FormState, form: FormData): Prom
       new_badge_days: z.coerce.number().int().min(1).max(365),
       membership_price_usd_cents: cents("Membership USD price"),
       membership_price_eur_cents: cents("Membership EUR price"),
+      store_name: z.string().trim().min(1, "Store name is required.").max(60, "Store name can be at most 60 characters."),
+      contact_email: z.union([z.literal(""), z.string().trim().regex(EMAIL_RE, "Contact email doesn’t look like an email address.").max(200)]),
+      default_currency: z.enum(["USD", "EUR"], { error: "Choose USD or EUR." }),
     })
     .safeParse({
       download_limit: form.get("download_limit"),
@@ -319,6 +329,9 @@ export async function saveSettingsAction(_prev: FormState, form: FormData): Prom
       new_badge_days: form.get("new_badge_days"),
       membership_price_usd_cents: form.get("membership_price_usd"),
       membership_price_eur_cents: form.get("membership_price_eur"),
+      store_name: form.get("store_name") ?? "",
+      contact_email: String(form.get("contact_email") ?? "").trim(),
+      default_currency: form.get("default_currency"),
     });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const admin = createAdminClient();
@@ -326,5 +339,73 @@ export async function saveSettingsAction(_prev: FormState, form: FormData): Prom
   const { error } = await admin.from("settings").upsert(rows as never, { onConflict: "key" });
   if (error) return { error: error.message };
   refreshCatalog("/admin/settings");
+  // The store name and contact email appear on every page.
+  revalidatePath("/", "layout");
   return { ok: true, message: "Settings saved. New download limits apply to purchases without a custom limit." };
+}
+
+/* ── Orders ──────────────────────────────────────────────────────────── */
+
+/**
+ * Re-sends the "your books are ready" email for a paid order: a link to the buyer's
+ * library, where downloads work as always (signed in, short-lived private links).
+ * Optionally resets the download count for the order's books first.
+ */
+export async function resendDownloadEmailAction(orderId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  await assertAdmin();
+  if (!/^[0-9a-f-]{36}$/i.test(orderId)) return { error: "Order not found." };
+  const admin = createAdminClient();
+  const { data: order } = await admin
+    .from("orders")
+    .select("id, email, user_id, status, kind, order_items(item_type, book_id, bundle_id, title)")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (!order) return { error: "Order not found." };
+  if (order.kind !== "cart") return { error: "Membership orders have no books to re-send. Members download from their library." };
+  if (order.status === "refunded") return { error: "This order was fully refunded, so the buyer no longer has access." };
+
+  const items = order.order_items ?? [];
+  const bookIds = new Set(items.filter((i) => i.item_type === "book" && i.book_id).map((i) => i.book_id!));
+  const bundleIds = items.filter((i) => i.item_type === "bundle" && i.bundle_id).map((i) => i.bundle_id!);
+  if (bundleIds.length) {
+    const { data: inBundles } = await admin.from("bundle_items").select("book_id").in("bundle_id", bundleIds);
+    for (const b of inBundles ?? []) bookIds.add(b.book_id);
+  }
+  if (!bookIds.size) return { error: "This order has no books in it." };
+
+  let reset = 0;
+  if (form.get("reset_downloads") === "on" && order.user_id) {
+    const { data } = await admin
+      .from("entitlements")
+      .update({ download_count: 0 })
+      .eq("user_id", order.user_id)
+      .in("book_id", [...bookIds])
+      .is("revoked_at", null)
+      .select("id");
+    reset = data?.length ?? 0;
+  }
+
+  const [{ data: books }, settings, store] = await Promise.all([
+    admin.from("books").select("title").in("id", [...bookIds]),
+    getSettings(),
+    getStoreSettings(),
+  ]);
+  const email = booksReadyEmail({
+    titles: (books ?? []).map((b) => b.title),
+    libraryUrl: `${env.siteUrl}/library`,
+    downloadLimit: settings.download_limit,
+  });
+  const sent = await sendEmail({ to: order.email, ...email, ...(hasContactEmail(store) ? { replyTo: store.contactEmail } : {}) });
+  if (!sent.ok) {
+    const resetNote = reset ? ` The download count was reset for ${reset} book${reset === 1 ? "" : "s"}.` : "";
+    return {
+      error:
+        sent.error === "Email is not configured"
+          ? `Email isn’t set up yet, so nothing was sent.${resetNote} Add a Resend API key to send emails.`
+          : `The email could not be sent (${sent.error ?? "unknown error"}).${resetNote}`,
+    };
+  }
+  revalidatePath(`/admin/orders/${orderId}`);
+  if (order.user_id) revalidatePath(`/admin/customers/${order.user_id}`);
+  return { ok: true, message: `Sent the download email to ${order.email}.${reset ? ` Download count reset for ${reset} book${reset === 1 ? "" : "s"}.` : ""}` };
 }

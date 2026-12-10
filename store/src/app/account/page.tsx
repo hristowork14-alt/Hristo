@@ -3,6 +3,7 @@ import { Crown, LogOut, Receipt } from "lucide-react";
 import { manageMembershipAction } from "@/app/actions/account";
 import { NameForm } from "@/components/account/NameForm";
 import { TLink } from "@/components/motion/PageTurn";
+import { StoreContactEmail } from "@/components/StoreInfo";
 import { brand } from "@/config/brand";
 import { getProfile, requireUser } from "@/lib/auth";
 import { getSubscription, isSubscriptionActive } from "@/lib/data/library";
@@ -28,7 +29,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
       <h1 className="display text-[clamp(2.4rem,6vw,5rem)] text-ink">Account</h1>
       {sp.portal === "unavailable" ? (
         <p role="alert" className="mt-4 text-sm text-danger">
-          The membership portal isn’t available right now. Please contact us at {brand.contact.email} and we’ll help.
+          The membership portal isn’t available right now. Please contact us at <StoreContactEmail /> and we’ll help.
         </p>
       ) : null}
 
@@ -55,7 +56,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
             </form>
           </div>
           <p className="mt-6 text-xs leading-relaxed text-faint">
-            Want a copy of your data or your account deleted? Email {brand.contact.email}. We keep order records only as long as tax law requires.
+            Want a copy of your data or your account deleted? Email <StoreContactEmail />. We keep order records only as long as tax law requires.
           </p>
         </section>
 

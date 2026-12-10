@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { deleteBookAction, regenerateSampleAction, saveBookAction, type FormState } from "@/app/admin/actions";
 import { FileUpload } from "@/components/admin/FileUpload";
 import { Notice } from "@/components/admin/ui";
+import { brand } from "@/config/brand";
 import { coverUrl } from "@/lib/storage";
 import { slugify } from "@/lib/utils";
 
@@ -12,6 +13,7 @@ export interface BookFormValues {
   title: string;
   slug: string;
   subtitle: string;
+  author?: string;
   description: string;
   genre_slug: string;
   tags: string[];
@@ -42,7 +44,7 @@ export function BookForm({ book, genres, ownedBy, newBadgeDays }: { book: BookFo
   const [busy, start] = useTransition();
 
   return (
-    <div className="grid gap-8 xl:grid-cols-[1fr_320px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
       <form action={action} className="space-y-6">
         {book.id ? <input type="hidden" name="id" value={book.id} /> : null}
         {state.error ? <Notice kind="error">{state.error}</Notice> : state.ok ? <Notice kind="ok">{state.message}</Notice> : null}
@@ -65,6 +67,13 @@ export function BookForm({ book, genres, ownedBy, newBadgeDays }: { book: BookFo
           <label className="block md:col-span-2">
             <span className="label">Subtitle</span>
             <input name="subtitle" maxLength={240} defaultValue={book.subtitle} className="field mt-2" />
+          </label>
+          <label className="block md:col-span-2">
+            <span className="label">Author</span>
+            <input name="author" required minLength={2} maxLength={80} defaultValue={book.author || brand.imprint} className="field mt-2" />
+            <span className="mt-1 block text-xs text-faint">
+              Shown as the book’s author. Use the imprint ({brand.imprint}) or a pen name you’re allowed to use — never an invented human author.
+            </span>
           </label>
           <label className="block">
             <span className="label">URL slug</span>

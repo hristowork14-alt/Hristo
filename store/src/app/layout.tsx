@@ -16,20 +16,24 @@ import { RevealObserver } from "@/components/motion/RevealObserver";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { getProfile, getUser } from "@/lib/auth";
 import { getCurrency } from "@/lib/currency";
+import { getStoreSettings } from "@/lib/data/settings";
 
 const display = Unbounded({ subsets: ["latin"], variable: "--font-unbounded", weight: ["400", "600", "700", "800", "900"], display: "swap" });
 const sans = Manrope({ subsets: ["latin"], variable: "--font-manrope", weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: { default: `${brand.name} — ${brand.tagline}`, template: `%s — ${brand.name}` },
-  description: brand.description,
-  applicationName: brand.name,
-  openGraph: { type: "website", siteName: brand.name, title: `${brand.name} — ${brand.tagline}`, description: brand.description },
-  twitter: { card: "summary_large_image", title: brand.name, description: brand.description },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { name } = await getStoreSettings();
+  return {
+    metadataBase: new URL(siteUrl),
+    title: { default: `${name} — ${brand.tagline}`, template: `%s — ${name}` },
+    description: brand.description,
+    applicationName: name,
+    openGraph: { type: "website", siteName: name, title: `${name} — ${brand.tagline}`, description: brand.description },
+    twitter: { card: "summary_large_image", title: name, description: brand.description },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#05060a",

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { grantBookAction, resetDownloadsAction, setDownloadLimitAction, toggleEntitlementAction } from "@/app/admin/actions";
-import { AdminHeader, Card, Pill, Table, Td } from "@/components/admin/ui";
+import { ConfirmButton } from "@/components/admin/ConfirmButton";
+import { AdminHeader, Card, Pill, Stat, Table, Td } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/auth";
 import { getSettings } from "@/lib/data/settings";
 import { isSubscriptionActive } from "@/lib/data/library";
@@ -25,10 +26,18 @@ export default async function AdminCustomer({ params }: PageProps<"/admin/custom
   ]);
   if (!p) notFound();
   const owned = new Set((ents ?? []).filter((e) => !e.revoked_at).map((e) => e.book_id));
+  // Lifetime spend: paid orders, per currency.
+  const spent = (cur: "USD" | "EUR") => (orders ?? []).filter((o) => o.status === "paid" && o.currency === cur).reduce((n, o) => n + o.total_cents, 0);
+  const paidCount = (orders ?? []).filter((o) => o.status === "paid").length;
 
   return (
     <div className="space-y-8">
       <AdminHeader title={p.email ?? "Customer"} intro={`Joined ${formatDate(p.created_at)} · ${p.role === "admin" ? "Admin" : "Customer"}${p.display_name ? ` · ${p.display_name}` : ""}`} />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat label="Spent · USD" value={formatPrice(spent("USD"), "USD")} />
+        <Stat label="Spent · EUR" value={formatPrice(spent("EUR"), "EUR")} />
+        <Stat label="Paid orders" value={paidCount} hint={`${owned.size} book${owned.size === 1 ? "" : "s"} in their library`} />
+      </div>
 
       <section className="space-y-3">
         <h2 className="font-display text-xl font-bold text-ink">Library</h2>
@@ -54,7 +63,13 @@ export default async function AdminCustomer({ params }: PageProps<"/admin/custom
                     <button className="text-xs font-semibold text-gold hover:underline">Reset count</button>
                   </form>
                   <form action={toggleEntitlementAction.bind(null, e.id, id, !e.revoked_at)} className="ml-3 inline">
-                    <button className="text-xs font-semibold text-danger hover:underline">{e.revoked_at ? "Restore" : "Revoke"}</button>
+                    {e.revoked_at ? (
+                      <button className="text-xs font-semibold text-danger hover:underline">Restore</button>
+                    ) : (
+                      <ConfirmButton message={`Remove “${e.books?.title ?? "this book"}” from this customer’s library? You can restore it later.`} className="text-xs font-semibold text-danger hover:underline">
+                        Revoke
+                      </ConfirmButton>
+                    )}
                   </form>
                 </Td>
               </tr>

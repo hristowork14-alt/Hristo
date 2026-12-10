@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 export function AdminHeader({ title, intro, actions }: { title: string; intro?: React.ReactNode; actions?: React.ReactNode }) {
@@ -80,5 +81,38 @@ export function Notice({ kind, children }: { kind: "ok" | "error"; children: Rea
     <p role={kind === "error" ? "alert" : "status"} className={cn("rounded-xl border px-4 py-3 text-sm", kind === "ok" ? "border-success/50 text-success" : "border-danger/50 text-danger")}>
       {children}
     </p>
+  );
+}
+
+/** Prev / next links for long admin lists. `href(page)` builds the URL for a page number (1-based). */
+export function Pager({ page, pageSize, total, href }: { page: number; pageSize: number; total: number; href: (page: number) => string }) {
+  if (total <= pageSize && page === 1) return null;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const from = total ? (page - 1) * pageSize + 1 : 0;
+  const to = Math.min(total, page * pageSize);
+  const link = "inline-flex h-10 items-center rounded-full border border-line-strong px-4 text-sm font-semibold text-ink transition hover:border-gold hover:text-gold";
+  const off = "inline-flex h-10 items-center rounded-full border border-line px-4 text-sm text-faint";
+  return (
+    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
+      <p>
+        {from}–{to} of {total}
+      </p>
+      <div className="flex gap-2">
+        {page > 1 ? (
+          <Link href={href(page - 1)} className={link} rel="prev">
+            ← Previous
+          </Link>
+        ) : (
+          <span className={off}>← Previous</span>
+        )}
+        {page < pages ? (
+          <Link href={href(page + 1)} className={link} rel="next">
+            Next →
+          </Link>
+        ) : (
+          <span className={off}>Next →</span>
+        )}
+      </div>
+    </nav>
   );
 }

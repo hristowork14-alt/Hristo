@@ -2,6 +2,7 @@ import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Resend } from "resend";
+import { getStoreSettings, hasContactEmail } from "@/lib/data/settings";
 import { env } from "@/lib/env";
 
 export interface EmailMessage {
@@ -19,6 +20,10 @@ let resend: Resend | null = null;
  * the email is written to the `.outbox/` folder instead so you can open it.
  */
 export async function sendEmail(msg: EmailMessage): Promise<{ ok: boolean; id?: string; error?: string }> {
+  // Sender name and reply-to come from Admin → Settings.
+  const store = await getStoreSettings();
+  if (!msg.replyTo && hasContactEmail(store)) msg = { ...msg, replyTo: store.contactEmail };
+  const from = withSenderName(env.emailFrom, store.name);
   if (!env.resendApiKey) {
     if (process.env.VERCEL) {
       console.warn("[email] RESEND_API_KEY missing — email not sent:", msg.subject);
@@ -36,7 +41,7 @@ export async function sendEmail(msg: EmailMessage): Promise<{ ok: boolean; id?: 
   try {
     resend ??= new Resend(env.resendApiKey);
     const { data, error } = await resend.emails.send({
-      from: env.emailFrom,
+      from,
       to: msg.to,
       subject: msg.subject,
       html: msg.html,
@@ -52,4 +57,13 @@ export async function sendEmail(msg: EmailMessage): Promise<{ ok: boolean; id?: 
     console.error("[email] failed", err);
     return { ok: false, error: err instanceof Error ? err.message : "Email failed" };
   }
+}
+
+/** "Old Name <a@b.c>" → "New Name <a@b.c>". Quotes the name if it has characters email headers treat specially. */
+function withSenderName(from: string, name: string): string {
+  const m = from.match(/<([^>]+)>\s*$/);
+  const address = m ? m[1] : from.trim();
+  const clean = name.replace(/["\\\r\n<>]/g, "").trim();
+  if (!clean) return from;
+  return /[(),.:;@[\]]/.test(clean) ? `"${clean}" <${address}>` : `${clean} <${address}>`;
 }

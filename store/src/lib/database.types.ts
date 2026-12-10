@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "books": {
                   Row: {
-                    "accent_color": string | null,"cover_path": string | null,"created_at": string,"description": string,"genre_slug": string,"id": string,"is_bestseller": boolean,"is_demo": boolean,"is_featured": boolean,"is_published": boolean,"new_badge": string,"page_count": number | null,"pdf_path": string | null,"price_eur_cents": number,"price_usd_cents": number,"published_at": string | null,"sample_pages": number,"sample_path": string | null,"slug": string,"subtitle": string | null,"tags": (string)[],"title": string,"updated_at": string
+                    "accent_color": string | null,"author": string,"cover_path": string | null,"created_at": string,"description": string,"genre_slug": string,"id": string,"is_bestseller": boolean,"is_demo": boolean,"is_featured": boolean,"is_published": boolean,"new_badge": string,"page_count": number | null,"pdf_path": string | null,"price_eur_cents": number,"price_usd_cents": number,"published_at": string | null,"sample_pages": number,"sample_path": string | null,"slug": string,"subtitle": string | null,"tags": (string)[],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accent_color"?: string | null,"cover_path"?: string | null,"created_at"?: string,"description"?: string,"genre_slug": string,"id"?: string,"is_bestseller"?: boolean,"is_demo"?: boolean,"is_featured"?: boolean,"is_published"?: boolean,"new_badge"?: string,"page_count"?: number | null,"pdf_path"?: string | null,"price_eur_cents"?: number,"price_usd_cents"?: number,"published_at"?: string | null,"sample_pages"?: number,"sample_path"?: string | null,"slug": string,"subtitle"?: string | null,"tags"?: (string)[],"title": string,"updated_at"?: string
+                    "accent_color"?: string | null,"author"?: string,"cover_path"?: string | null,"created_at"?: string,"description"?: string,"genre_slug": string,"id"?: string,"is_bestseller"?: boolean,"is_demo"?: boolean,"is_featured"?: boolean,"is_published"?: boolean,"new_badge"?: string,"page_count"?: number | null,"pdf_path"?: string | null,"price_eur_cents"?: number,"price_usd_cents"?: number,"published_at"?: string | null,"sample_pages"?: number,"sample_path"?: string | null,"slug": string,"subtitle"?: string | null,"tags"?: (string)[],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "accent_color"?: string | null,"cover_path"?: string | null,"created_at"?: string,"description"?: string,"genre_slug"?: string,"id"?: string,"is_bestseller"?: boolean,"is_demo"?: boolean,"is_featured"?: boolean,"is_published"?: boolean,"new_badge"?: string,"page_count"?: number | null,"pdf_path"?: string | null,"price_eur_cents"?: number,"price_usd_cents"?: number,"published_at"?: string | null,"sample_pages"?: number,"sample_path"?: string | null,"slug"?: string,"subtitle"?: string | null,"tags"?: (string)[],"title"?: string,"updated_at"?: string
+                    "accent_color"?: string | null,"author"?: string,"cover_path"?: string | null,"created_at"?: string,"description"?: string,"genre_slug"?: string,"id"?: string,"is_bestseller"?: boolean,"is_demo"?: boolean,"is_featured"?: boolean,"is_published"?: boolean,"new_badge"?: string,"page_count"?: number | null,"pdf_path"?: string | null,"price_eur_cents"?: number,"price_usd_cents"?: number,"published_at"?: string | null,"sample_pages"?: number,"sample_path"?: string | null,"slug"?: string,"subtitle"?: string | null,"tags"?: (string)[],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -366,7 +366,7 @@ isOneToOne: false
           Views: {
             "catalog_books": {
                   Row: {
-                    "accent_color": string | null,"avg_rating": number | null,"cover_path": string | null,"created_at": string,"description": string,"genre_slug": string,"id": string,"is_bestseller": boolean,"is_demo": boolean,"is_featured": boolean,"is_new": boolean | null,"is_published": boolean,"new_badge": string,"page_count": number | null,"pdf_path": string | null,"price_eur_cents": number,"price_usd_cents": number,"published_at": string | null,"review_count": number | null,"sample_pages": number,"sample_path": string | null,"slug": string,"subtitle": string | null,"tags": (string)[],"title": string,"updated_at": string
+                    "accent_color": string | null,"author": string,"avg_rating": number | null,"cover_path": string | null,"created_at": string,"description": string,"genre_slug": string,"id": string,"is_bestseller": boolean,"is_demo": boolean,"is_featured": boolean,"is_new": boolean | null,"is_published": boolean,"new_badge": string,"page_count": number | null,"pdf_path": string | null,"price_eur_cents": number,"price_usd_cents": number,"published_at": string | null,"review_count": number | null,"sample_pages": number,"sample_path": string | null,"slug": string,"subtitle": string | null,"tags": (string)[],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -381,7 +381,13 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "can_review":
+            "admin_best_sellers":
+{ Args: { "p_include_test"?: boolean,"p_limit"?: number }; Returns: { "book_id": string,"title": string,"slug": string | null,"cover_path": string | null,"units": number,"usd_cents": number,"eur_cents": number }[]
+                           },
+"admin_sales_summary":
+{ Args: { "p_include_test"?: boolean,"p_tz"?: string }; Returns: Json
+                           },
+"can_review":
 { Args: { "p_book": string,"p_user": string }; Returns: boolean
                            },
 "consume_entitlement_download":

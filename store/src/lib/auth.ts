@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { notFound, redirect, unstable_rethrow } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { neonAuth } from "@/lib/neon-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -49,12 +49,16 @@ export async function requireUser(next = "/library") {
   return user;
 }
 
-/** Admin gate for pages and server actions. Non-admins get a 404. */
+/**
+ * Admin gate for pages. Signed-out visitors and signed-in non-admins both go to
+ * the sign-in page; non-admins see a note that their account isn't an admin.
+ * The role is checked here, on the server, on every request.
+ */
 export async function requireAdmin() {
   const user = await getUser();
   if (!user) redirect("/login?next=/admin");
   const profile = await getProfile();
-  if (profile?.role !== "admin") notFound();
+  if (profile?.role !== "admin") redirect("/login?next=/admin&notice=not-admin");
   return { user, profile };
 }
 

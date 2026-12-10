@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminHeader, Pill, Table, Td } from "@/components/admin/ui";
+import { AdminHeader, Pager, Pill, Table, Td } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/auth";
 import { isSubscriptionActive } from "@/lib/data/library";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,15 +11,31 @@ export default async function AdminCustomers({ searchParams }: PageProps<"/admin
   await requireAdmin();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().replace(/[%,()]/g, "").slice(0, 120) : "";
+  const page = Math.max(1, Math.min(10_000, Number(sp.page) || 1));
+  const PAGE = 50;
   const admin = createAdminClient();
-  let query = admin.from("profiles").select("id, email, display_name, role, created_at").order("created_at", { ascending: false }).limit(300);
+  let query = admin
+    .from("profiles")
+    .select("id, email, display_name, role, created_at", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .range((page - 1) * PAGE, page * PAGE - 1);
   if (q) query = query.ilike("email", `%${q}%`);
-  const [{ data: people }, { data: orders }, { data: subs }, { data: ents }] = await Promise.all([
-    query,
-    admin.from("orders").select("user_id, status"),
-    admin.from("subscriptions").select("user_id, status, ends_at"),
-    admin.from("entitlements").select("user_id").is("revoked_at", null),
+  const { data: people, count: total } = await query;
+  // Counts only for the customers on this page.
+  const ids = (people ?? []).map((p) => p.id);
+  const none = ["00000000-0000-0000-0000-000000000000"];
+  const [{ data: orders }, { data: subs }, { data: ents }] = await Promise.all([
+    admin.from("orders").select("user_id, status").in("user_id", ids.length ? ids : none),
+    admin.from("subscriptions").select("user_id, status, ends_at").in("user_id", ids.length ? ids : none),
+    admin.from("entitlements").select("user_id").is("revoked_at", null).in("user_id", ids.length ? ids : none),
   ]);
+  const pageHref = (n: number) => {
+    const u = new URLSearchParams();
+    if (q) u.set("q", q);
+    if (n > 1) u.set("page", String(n));
+    const qs = u.toString();
+    return `/admin/customers${qs ? `?${qs}` : ""}`;
+  };
   const count = (rows: { user_id: string | null }[] | null) => {
     const m = new Map<string, number>();
     for (const r of rows ?? []) if (r.user_id) m.set(r.user_id, (m.get(r.user_id) ?? 0) + 1);
@@ -32,8 +48,8 @@ export default async function AdminCustomers({ searchParams }: PageProps<"/admin
   return (
     <div className="space-y-6">
       <AdminHeader title="Customers" intro="Everyone with an account. Open a customer to see their library, reset download counts or grant a book." />
-      <form className="flex gap-3">
-        <input name="q" defaultValue={q} placeholder="Search by email" className="field max-w-xs" />
+      <form className="flex flex-wrap gap-3" role="search">
+        <input name="q" defaultValue={q} placeholder="Search by email" aria-label="Search customers" className="field max-w-xs" />
         <button className="btn btn-ghost">Search</button>
       </form>
       <Table head={["Customer", "Joined", "Orders", "Books", "Membership", "Role"]} empty={!people?.length}>
@@ -53,6 +69,7 @@ export default async function AdminCustomers({ searchParams }: PageProps<"/admin
           </tr>
         ))}
       </Table>
+      <Pager page={page} pageSize={PAGE} total={total ?? 0} href={pageHref} />
     </div>
   );
 }

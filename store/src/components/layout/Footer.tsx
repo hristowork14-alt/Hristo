@@ -1,6 +1,7 @@
 import { Logo } from "@/components/brand/Logo";
 import { MotionToggle } from "@/components/layout/MotionToggle";
 import { TLink } from "@/components/motion/PageTurn";
+import { StoreName } from "@/components/StoreInfo";
 import { brand } from "@/config/brand";
 import { footerNav } from "@/config/navigation";
 
@@ -37,7 +38,7 @@ export function Footer() {
       <div className="border-t border-line">
         <div className="container-luxe flex flex-col items-start justify-between gap-4 py-6 text-xs text-faint sm:flex-row sm:items-center">
           <p>
-            © {year} {brand.legal.companyName}. {brand.name} and {brand.imprint} are trading names. All books are created with AI.
+            © {year} {brand.legal.companyName}. <StoreName /> and {brand.imprint} are trading names. All books are created with AI.
           </p>
           <MotionToggle />
         </div>

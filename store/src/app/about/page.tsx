@@ -3,23 +3,28 @@ import { ArrowRight } from "lucide-react";
 import { TLink } from "@/components/motion/PageTurn";
 import { PageHero } from "@/components/ui/PageHero";
 import { brand } from "@/config/brand";
+import { getStoreSettings } from "@/lib/data/settings";
 
-export const metadata: Metadata = { title: "About", description: `${brand.name} is an independent publisher of AI-written, human-curated ebooks.` };
+export async function generateMetadata(): Promise<Metadata> {
+  const { name } = await getStoreSettings();
+  return { title: "About", description: `${name} is an independent publisher of AI-written, human-curated ebooks.` };
+}
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const { name } = await getStoreSettings();
   return (
     <div className="pb-28 pt-32 md:pt-40">
       <PageHero
-        eyebrow={`About ${brand.name}`}
+        eyebrow={`About ${name}`}
         title="A new kind"
         accent="of publisher."
-        intro={<p>{brand.name} is a small, independent publisher. We use AI to write books and people to make them worth reading — and we’re open about both.</p>}
+        intro={<p>{name} is a small, independent publisher. We use AI to write books and people to make them worth reading — and we’re open about both.</p>}
       />
       <div className="container-luxe mt-20 grid gap-12 lg:grid-cols-[1fr_1fr]">
         <div className="prose-luxe max-w-xl" data-reveal>
           <h2>Why we exist</h2>
           <p>
-            Good books on practical subjects are often too long, too padded or out of date. Good fiction is hard to find in the noise. We started {brand.name} to publish focused,
+            Good books on practical subjects are often too long, too padded or out of date. Good fiction is hard to find in the noise. We started {name} to publish focused,
             well-made ebooks at fair prices — and to do it honestly.
           </p>
           <p>

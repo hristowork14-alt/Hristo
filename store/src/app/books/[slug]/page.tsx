@@ -61,7 +61,7 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
     "@type": "Book",
     name: book.title,
     alternateName: book.subtitle ?? undefined,
-    author: { "@type": "Organization", name: brand.imprint },
+    author: { "@type": "Organization", name: book.author || brand.imprint },
     publisher: { "@type": "Organization", name: brand.name },
     bookFormat: "https://schema.org/EBook",
     numberOfPages: book.page_count ?? undefined,
@@ -117,7 +117,7 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
 
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">
-              {genreName} · {brand.imprint}
+              {genreName} · {book.author || brand.imprint}
             </p>
             <h1 className="display mt-4 text-[clamp(2.2rem,5vw,4.4rem)] text-ink">{book.title}</h1>
             {book.subtitle ? <p className="mt-4 max-w-2xl text-xl leading-relaxed text-muted">{book.subtitle}</p> : null}
@@ -177,7 +177,7 @@ export default async function BookPage({ params }: PageProps<"/books/[slug]">) {
                 { icon: FileText, k: "Format", v: "PDF, no DRM" },
                 { icon: BookOpen, k: "Length", v: book.page_count ? `${book.page_count} pages` : "—" },
                 { icon: Calendar, k: "Published", v: formatDate(book.published_at) },
-                { icon: Feather, k: "Written by", v: brand.imprint },
+                { icon: Feather, k: "Written by", v: book.author || brand.imprint },
               ].map((f) => (
                 <div key={f.k} className="rounded-2xl border border-line p-4">
                   <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-faint">
